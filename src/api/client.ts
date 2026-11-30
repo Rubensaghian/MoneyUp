@@ -43,7 +43,7 @@ export async function getJson<T>(url: string, signal?: AbortSignal): Promise<T> 
   return response.json() as Promise<T>;
 }
 
-async function sendJson<T>(method: 'POST' | 'PUT' | 'DELETE', url: string, body?: unknown): Promise<T> {
+async function sendJson<T>(method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', url: string, body?: unknown): Promise<T> {
   // Read a fresh token before every mutation, including the first one after login.
   const csrfResponse = await fetch('/api/auth/csrf', { cache: 'no-store' });
   if (!csrfResponse.ok) {
@@ -77,6 +77,10 @@ export function postJson<T>(url: string, body?: unknown): Promise<T> {
 
 export function putJson<T>(url: string, body: unknown): Promise<T> {
   return sendJson<T>('PUT', url, body);
+}
+
+export function patchJson<T>(url: string, body: unknown): Promise<T> {
+  return sendJson<T>('PATCH', url, body);
 }
 
 export function deleteJson(url: string): Promise<void> {
