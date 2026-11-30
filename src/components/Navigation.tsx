@@ -24,6 +24,7 @@ const pages = [
   { to: '/transactions', label: 'Transactions' },
   { to: '/budget', label: 'Budgets' },
   { to: '/cashflow', label: 'Cash flow' },
+  { to: '/settings', label: 'Settings' },
 ];
 
 export default function Navigation() {

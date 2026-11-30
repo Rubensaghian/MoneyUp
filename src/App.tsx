@@ -9,6 +9,7 @@ import AccountsPage from './pages/AccountsPage';
 import BudgetPage from './pages/BudgetPage';
 import CashFlowPage from './pages/CashFlowPage';
 import MainPage from './pages/MainPage';
+import SettingsPage from './pages/SettingsPage';
 import TransactionsPage from './pages/TransactionsPage';
 import SignUp from "./pages/SignUp.tsx";
 import Login from "./pages/Login.tsx";
@@ -25,6 +26,7 @@ const App: React.FC = () => {
                 <Route path="/accounts" element={<AccountsPage />} />
                 <Route path="/budget" element={<BudgetPage />} />
                 <Route path="/cashflow" element={<CashFlowPage />} />
+                <Route path="/settings" element={<SettingsPage />} />
                 <Route path="/transactions" element={<TransactionsPage />} />
             </Route>
             <Route path="/signup" element={<SignUp />} />
