@@ -87,9 +87,13 @@ export default function SignUp() {
       setEmailErrorMessage('');
     }
 
-    if (!password || password.length < 6) {
+    if (!password || password.length < 8) {
       setPasswordError(true);
-      setPasswordErrorMessage('Password must be at least 6 characters long.');
+      setPasswordErrorMessage('Password must be at least 8 characters long.');
+      isValid = false;
+    } else if (new TextEncoder().encode(password).length > 72) {
+      setPasswordError(true);
+      setPasswordErrorMessage('Password is too long.');
       isValid = false;
     } else {
       setPasswordError(false);
