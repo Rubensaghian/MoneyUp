@@ -18,6 +18,7 @@ import TableRow from '@mui/material/TableRow';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { Link as RouterLink } from 'react-router-dom';
+import AutoRefreshPrompt from '../components/AutoRefreshPrompt';
 import { getTransactions } from '../api/transactions';
 import type { AccountTransactions } from '../api/transactions';
 
@@ -112,13 +113,11 @@ export default function TransactionsPage() {
                     <Typography component="h1" variant="h4" sx={{ mb: 0.5, fontWeight: 600 }}>Transactions</Typography>
                     <Typography color="text.secondary">Recent activity across your linked accounts.</Typography>
                 </Box>
-                <Button variant="contained" color="success" disabled={isLoading} onClick={reloadTransactions}
-                    sx={{ flexShrink: 0 }}>
-                    {isLoading ? 'Loading…' : 'Reload transactions'}
-                </Button>
             </Stack>
 
-            {error && <Alert severity="error" sx={{ mb: 2 }}>{error} Try reloading transactions.</Alert>}
+            {error && <Alert severity="error" sx={{ mb: 2 }} action={
+                <Button color="inherit" size="small" disabled={isLoading} onClick={reloadTransactions}>Retry</Button>
+            }>{error}</Alert>}
             {isLoading && (
                 <Stack direction="row" spacing={1.5} role="status" sx={{ mb: 2, alignItems: 'center' }}>
                     <CircularProgress size={18} color="success" aria-hidden="true" />
@@ -164,7 +163,7 @@ export default function TransactionsPage() {
                             </Typography>
                             <Typography color="text.secondary" sx={{ maxWidth: 420 }}>{accounts.length === 0
                                 ? 'Link a bank account to see your transactions here.'
-                                : 'Your accounts are linked. Reload this page after your transactions become available.'}</Typography>
+                                : 'Your accounts are linked. They will appear here once your bank syncs.'}</Typography>
                             <Button component={RouterLink} to="/accounts" color="success">
                                 {accounts.length === 0 ? 'Connect a bank' : 'View accounts'}
                             </Button>
@@ -247,6 +246,7 @@ export default function TransactionsPage() {
                     )}
                 </Paper>
             )}
+            <AutoRefreshPrompt onRefresh={reloadTransactions} />
         </Container>
     );
 }

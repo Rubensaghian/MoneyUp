@@ -1,4 +1,4 @@
-import { getJson, postJson } from './client';
+import { getJson } from './client';
 
 export type ConnectionSetupResponse = {
   connection_id: string;
@@ -26,8 +26,4 @@ export type BankConnection = {
 
 export function getAccounts(signal?: AbortSignal): Promise<BankConnection[]> {
   return getJson<BankConnection[]>('/api/accounts', signal);
-}
-
-export function refreshAccounts(): Promise<BankConnection[]> {
-  return postJson<BankConnection[]>('/api/accounts/refresh');
 }

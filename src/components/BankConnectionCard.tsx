@@ -40,7 +40,7 @@ export default function BankConnectionCard({ connection, number }: Props) {
         </Stack>
         {!institutionName && (
           <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
-            Bank name unavailable. Refresh accounts to retrieve the latest details.
+            Bank name unavailable. Details will appear here once your bank syncs.
           </Typography>
         )}
       </CardContent>
@@ -50,7 +50,7 @@ export default function BankConnectionCard({ connection, number }: Props) {
           <Typography variant="body2" color="text.secondary">
             {connection.accountsLastFetchedAt
               ? 'No active accounts were returned for this connection.'
-              : 'Your bank is linked. Refresh accounts to load its account details.'}
+              : 'Your bank is linked. Account details will appear here once your bank syncs.'}
           </Typography>
         ) : (
           <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'repeat(2, minmax(0, 1fr))', lg: 'repeat(3, minmax(0, 1fr))' }, gap: 2 }}>

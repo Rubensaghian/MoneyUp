@@ -17,6 +17,7 @@ import { getAccounts } from '../api/accounts';
 import type { BankConnection } from '../api/accounts';
 import { deleteBudget, getBudgets } from '../api/budgets';
 import type { Budget } from '../api/budgets';
+import AutoRefreshPrompt from '../components/AutoRefreshPrompt';
 import BudgetDetailPanel from '../components/BudgetDetailPanel';
 import BudgetFormDialog from '../components/BudgetFormDialog';
 
@@ -99,11 +100,12 @@ export default function BudgetPage() {
           <Typography color="text.secondary">Set a limit and choose which accounts count toward it.</Typography>
         </Stack>
         <Stack direction="row" spacing={1}>
-          <Button onClick={reloadBudgets} disabled={busy}>Reload budgets</Button>
           <Button variant="contained" color="success" disabled={busy || !hasAccounts} onClick={() => setEditing('create')}>Create budget</Button>
         </Stack>
       </Stack>
-      {error && <Alert severity="error" sx={{ mb: 3 }}>{error} Try reloading budgets.</Alert>}
+      {error && <Alert severity="error" sx={{ mb: 3 }} action={
+        <Button color="inherit" size="small" disabled={busy} onClick={reloadBudgets}>Retry</Button>
+      }>{error}</Alert>}
       {isLoading && <Typography role="status" color="text.secondary" sx={{ mb: 3 }}>Loading your budgets…</Typography>}
       {!isLoading && !error && budgets.length === 0 && (
         <Paper variant="outlined" sx={{ p: { xs: 3, sm: 7 }, borderRadius: 3, textAlign: 'center' }}>
@@ -141,6 +143,7 @@ export default function BudgetPage() {
           <Button color="error" loading={isDeleting} onClick={() => void handleDelete()}>Delete budget</Button>
         </DialogActions>
       </Dialog>
+      <AutoRefreshPrompt onRefresh={reloadBudgets} />
     </Container>
   );
 }
