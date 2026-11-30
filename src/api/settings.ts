@@ -10,7 +10,7 @@ export type NotificationSettings = {
 
 export const frequencyLabels: Record<NotificationFrequency, string> = {
   EVERY_TRANSACTION: 'Every transaction while over budget',
-  ONCE: 'Only the threshold alert',
+  ONCE: 'Once at the threshold, once when over budget',
   DAILY_DIGEST: 'At most once a day',
 };
 
