@@ -21,8 +21,8 @@ const App: React.FC = () => {
         <CssBaseline enableColorScheme />
         <Navigation />
         <Routes>
-            <Route path="/" element={<MainPage />} />
             <Route element={<RequireAuth />}>
+                <Route path="/" element={<MainPage />} />
                 <Route path="/accounts" element={<AccountsPage />} />
                 <Route path="/budget" element={<BudgetPage />} />
                 <Route path="/cashflow" element={<CashFlowPage />} />
