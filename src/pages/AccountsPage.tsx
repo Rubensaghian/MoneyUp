@@ -11,8 +11,9 @@ import Typography from '@mui/material/Typography';
 import { usePlaidLink } from 'react-plaid-link';
 import type { PlaidLinkOnExit } from 'react-plaid-link';
 import { postJson } from '../api/client';
-import { getAccounts, refreshAccounts } from '../api/accounts';
+import { getAccounts } from '../api/accounts';
 import type { BankConnection, ConnectionSetupResponse } from '../api/accounts';
+import AutoRefreshPrompt from '../components/AutoRefreshPrompt';
 import BankConnectionCard from '../components/BankConnectionCard';
 
 export default function AccountsPage() {
@@ -21,7 +22,6 @@ export default function AccountsPage() {
     const [isConnecting, setIsConnecting] = useState(false);
     const [connections, setConnections] = useState<BankConnection[]>([]);
     const [isLoading, setIsLoading] = useState(true);
-    const [isRefreshing, setIsRefreshing] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
     const [notice, setNotice] = useState<{ severity: 'success' | 'warning'; message: string } | null>(null);
     const openedToken = useRef<string | null>(null);
@@ -46,21 +46,6 @@ export default function AccountsPage() {
     const reloadSavedAccounts = useCallback(async () => {
         setConnections(await getAccounts());
     }, []);
-
-    async function handleRefresh() {
-        setError('');
-        setNotice(null);
-        setIsRefreshing(true);
-        try {
-            setConnections(await refreshAccounts());
-            setNotice({ severity: 'success', message: 'Your saved account details have been updated.' });
-        } catch (error) {
-            setError(error instanceof Error ? error.message : 'Could not refresh your accounts.');
-            await reloadSavedAccounts().catch(() => undefined);
-        } finally {
-            setIsRefreshing(false);
-        }
-    }
 
     async function retrySavedAccounts() {
         setError('');
@@ -140,7 +125,7 @@ export default function AccountsPage() {
     }, [ready, linkToken, open]);
 
     const isLinkBusy = isConnecting && !linkError;
-    const isBusy = isLoading || isLinkBusy || isRefreshing || isSaving;
+    const isBusy = isLoading || isLinkBusy || isSaving;
     const accountCount = connections.reduce((count, connection) => count + connection.accounts.length, 0);
 
     return (
@@ -152,8 +137,6 @@ export default function AccountsPage() {
                     <Typography color="text.secondary">Your bank connections, with each account in one place.</Typography>
                 </Box>
                 <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
-                    <Button variant="outlined" color="success" disabled={isBusy || connections.length === 0}
-                        loading={isRefreshing} onClick={handleRefresh}>Refresh accounts</Button>
                     <Button variant="contained" color="success" disabled={isBusy} loading={isLinkBusy || isSaving}
                         onClick={initializeLink} id="startLink">
                         {isSaving ? 'Saving connection…' : isLinkBusy ? 'Connecting…' : 'Connect bank'}
@@ -190,11 +173,12 @@ export default function AccountsPage() {
                     <Button variant="contained" color="success" disabled={isBusy} onClick={initializeLink}>Connect your first bank</Button>
                 </Paper>
             )}
-            <Stack spacing={3} aria-busy={isRefreshing}>
+            <Stack spacing={3}>
                 {connections.map((connection, index) => (
                     <BankConnectionCard key={connection.id} connection={connection} number={index + 1} />
                 ))}
             </Stack>
+        <AutoRefreshPrompt onRefresh={() => void reloadSavedAccounts().catch(() => setError('Could not load your accounts.'))} />
         </Container>
     );
 }

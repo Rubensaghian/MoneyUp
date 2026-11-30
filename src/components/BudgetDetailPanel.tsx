@@ -86,7 +86,7 @@ export default function BudgetDetailPanel({ budget, onSummaryChange, onBusyChang
           {intervalLabels[summary.interval]} · {formatDate(summary.periodStart)}–{formatDate(summary.periodEnd)} · {summary.timeZone}
         </Typography>
       </Box>
-      {error && <Alert severity="error">{error} Reload budgets to try again.</Alert>}
+      {error && <Alert severity="error">{error} It will retry when new data is available.</Alert>}
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, 1fr)' }, gap: 2 }}>
         {[
           { label: 'Spending limit', value: summary.amount, color: 'text.primary' },
