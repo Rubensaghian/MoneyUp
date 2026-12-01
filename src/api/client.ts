@@ -54,10 +54,11 @@ async function sendJson<T>(method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', url: str
   const response = await fetch(url, {
     method,
     headers: {
-      'Content-Type': 'application/json',
+      // FormData sets its own multipart Content-Type (with the boundary).
+      ...(body instanceof FormData || body === undefined ? {} : { 'Content-Type': 'application/json' }),
       [csrf.headerName]: csrf.token,
     },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: body === undefined || body instanceof FormData ? body : JSON.stringify(body),
   });
 
   if (!response.ok) {
@@ -83,6 +84,6 @@ export function patchJson<T>(url: string, body: unknown): Promise<T> {
   return sendJson<T>('PATCH', url, body);
 }
 
-export function deleteJson(url: string): Promise<void> {
-  return sendJson<void>('DELETE', url);
+export function deleteJson(url: string, body?: unknown): Promise<void> {
+  return sendJson<void>('DELETE', url, body);
 }

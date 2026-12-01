@@ -70,13 +70,16 @@ export default function Navigation() {
             <Box sx={{ flexGrow: 1 }} />
             {isLoading && <Skeleton variant="rounded" width={120} height={32} />}
             {user && <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', minWidth: 0 }}>
-              <Avatar sx={{ width: 32, height: 32, bgcolor: 'action.selected', color: 'success.dark', fontSize: 14 }} aria-hidden="true">
-                {user.username.charAt(0).toUpperCase()}
-              </Avatar>
-              <Typography variant="body2" title={user.username}
-                sx={{ display: { xs: 'none', sm: 'block' }, maxWidth: 140, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {user.username}
-              </Typography>
+              <Stack component={RouterLink} to="/profile" direction="row" spacing={1.5} aria-label="Your profile"
+                sx={{ alignItems: 'center', minWidth: 0, color: 'inherit', textDecoration: 'none' }}>
+                <Avatar sx={{ width: 32, height: 32, bgcolor: 'action.selected', color: 'success.dark', fontSize: 14 }} aria-hidden="true">
+                  {user.username.charAt(0).toUpperCase()}
+                </Avatar>
+                <Typography variant="body2" title={user.username}
+                  sx={{ display: { xs: 'none', sm: 'block' }, maxWidth: 140, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {user.username}
+                </Typography>
+              </Stack>
               <Button color="inherit" variant="outlined" size="small" disabled={isSigningOut} onClick={handleLogout}
                 sx={{ display: { xs: 'none', lg: 'inline-flex' }, textTransform: 'none', whiteSpace: 'nowrap' }}>
                 {isSigningOut ? 'Logging out…' : 'Log out'}
@@ -99,6 +102,7 @@ export default function Navigation() {
         transformOrigin={{ vertical: 'top', horizontal: 'right' }}
         slotProps={{ paper: { sx: { minWidth: 230, mt: 1 } }, list: { 'aria-label': 'Main navigation' } }}>
         <ListSubheader>Signed in as {user?.username}</ListSubheader>
+        <MenuItem component={RouterLink} to="/profile" onClick={() => setMenuAnchor(null)}>Profile</MenuItem>
         {pages.map(page => <MenuItem key={page.to} component={RouterLink} to={page.to}
           selected={location.pathname === page.to} aria-current={location.pathname === page.to ? 'page' : undefined}
           onClick={() => setMenuAnchor(null)}>{page.label}</MenuItem>)}

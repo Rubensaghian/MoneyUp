@@ -22,7 +22,8 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
 
   const refreshSession = useCallback(async (signal?: AbortSignal) => {
     const version = ++sessionVersion.current;
-    setSession(previous => ({ ...previous, isLoading: true, error: null }));
+    // A refresh with a signed-in user runs in the background, so pages don't unmount behind "Checking your session…".
+    setSession(previous => ({ ...previous, isLoading: previous.user === null, error: null }));
     try {
       const user = await getCurrentUser(signal);
       if (!signal?.aborted && version === sessionVersion.current) {
