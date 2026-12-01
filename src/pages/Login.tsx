@@ -14,6 +14,12 @@ import MuiCard from '@mui/material/Card';
 import { styled } from '@mui/material/styles';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
+import { forgotPassword } from '../api/passwordReset';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import DialogContentText from '@mui/material/DialogContentText';
+import DialogTitle from '@mui/material/DialogTitle';
 
 const Card = styled(MuiCard)(({ theme }) => ({
     display: 'flex',
@@ -67,6 +73,11 @@ export default function Login() {
     const [usernameErrorMessage, setUsernameErrorMessage] = React.useState('');
     const [passwordError, setPasswordError] = React.useState(false);
     const [passwordErrorMessage, setPasswordErrorMessage] = React.useState('');
+    const [forgotOpen, setForgotOpen] = React.useState(false);
+    const [forgotEmail, setForgotEmail] = React.useState('');
+    const [forgotSent, setForgotSent] = React.useState(false);
+    const [forgotError, setForgotError] = React.useState('');
+    const [isSending, setIsSending] = React.useState(false);
     const [formData, setFormData] = React.useState({
         username: '',
         password: '',
@@ -76,6 +87,23 @@ export default function Login() {
         const { name, value } = event.target;
         setFormData(previous => ({ ...previous, [name]: value }));
     }
+
+    const closeForgot = () => { setForgotOpen(false); setForgotSent(false); setForgotError(''); };
+
+    const handleForgot = async (event: React.FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        if (isSending) return;
+        setForgotError('');
+        setIsSending(true);
+        try {
+            await forgotPassword(forgotEmail.trim());
+            setForgotSent(true);
+        } catch (error) {
+            setForgotError(error instanceof Error ? error.message : 'Could not send the email. Please try again.');
+        } finally {
+            setIsSending(false);
+        }
+    };
 
     const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
         event.preventDefault();
@@ -196,6 +224,10 @@ export default function Login() {
                         >
                             {isSubmitting ? 'Logging in…' : 'Login'}
                         </Button>
+                        <Link component="button" type="button" variant="body2" onClick={() => setForgotOpen(true)}
+                            sx={{ alignSelf: 'center' }}>
+                            Forgot your password?
+                        </Link>
                     </Box>
                     <Divider>or</Divider>
                     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
@@ -212,6 +244,31 @@ export default function Login() {
                     </Box>
                 </Card>
             </LoginContainer>
+            <Dialog open={forgotOpen} onClose={closeForgot} aria-labelledby="forgot-title" fullWidth maxWidth="xs">
+                <Box component="form" onSubmit={handleForgot}>
+                    <DialogTitle id="forgot-title">Reset your password</DialogTitle>
+                    <DialogContent>
+                        {forgotSent ? (
+                            <DialogContentText>
+                                If an account uses that email, we&apos;ve sent a link to reset the password. It expires in 30 minutes.
+                            </DialogContentText>
+                        ) : (
+                            <Stack spacing={2}>
+                                <DialogContentText>Enter your account email and we&apos;ll send you a reset link.</DialogContentText>
+                                {forgotError && <Alert severity="error">{forgotError}</Alert>}
+                                <TextField label="Email" type="email" autoComplete="email" autoFocus required fullWidth
+                                    value={forgotEmail} onChange={event => setForgotEmail(event.target.value)} />
+                            </Stack>
+                        )}
+                    </DialogContent>
+                    <DialogActions>
+                        <Button onClick={closeForgot}>{forgotSent ? 'Close' : 'Cancel'}</Button>
+                        {!forgotSent && <Button type="submit" variant="contained" disabled={isSending || !forgotEmail.trim()}>
+                            {isSending ? 'Sending…' : 'Send link'}
+                        </Button>}
+                    </DialogActions>
+                </Box>
+            </Dialog>
         </>
     );
 }
