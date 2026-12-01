@@ -10,6 +10,7 @@ import BudgetPage from './pages/BudgetPage';
 import CashFlowPage from './pages/CashFlowPage';
 import MainPage from './pages/MainPage';
 import ProfilePage from './pages/ProfilePage';
+import ResetPasswordPage from './pages/ResetPasswordPage';
 import SettingsPage from './pages/SettingsPage';
 import TransactionsPage from './pages/TransactionsPage';
 import SignUp from "./pages/SignUp.tsx";
@@ -33,6 +34,7 @@ const App: React.FC = () => {
             </Route>
             <Route path="/signup" element={<SignUp />} />
             <Route path="/login" element={<Login />} />
+            <Route path="/reset-password" element={<ResetPasswordPage />} />
         </Routes>
       </AuthProvider>
     </BrowserRouter>
