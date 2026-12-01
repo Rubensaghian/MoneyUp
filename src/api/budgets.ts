@@ -24,6 +24,7 @@ export type Budget = {
   remaining: number;
   excludedTransactionCount: number;
   accounts: BudgetAccount[];
+  isDefault: boolean;
 };
 
 export type BudgetInput = {
@@ -74,4 +75,8 @@ export function deleteBudget(id: string): Promise<void> {
 
 export function setTransactionExcluded(budgetId: string, transactionId: string, excluded: boolean): Promise<BudgetDetail> {
   return putJson<BudgetDetail>(`/api/budgets/${budgetId}/transactions/${transactionId}/exclusion`, { excluded });
+}
+
+export function setDefaultBudget(id: string): Promise<Budget> {
+  return putJson<Budget>(`/api/budgets/${id}/default`, {});
 }
