@@ -8,9 +8,10 @@ import Container from '@mui/material/Container';
 import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
+import { Link as RouterLink } from 'react-router-dom';
 import { usePlaidLink } from 'react-plaid-link';
 import type { PlaidLinkOnExit } from 'react-plaid-link';
-import { postJson } from '../api/client';
+import { ApiError, postJson } from '../api/client';
 import { getAccounts } from '../api/accounts';
 import type { BankConnection, ConnectionSetupResponse } from '../api/accounts';
 import AutoRefreshPrompt from '../components/AutoRefreshPrompt';
@@ -19,6 +20,7 @@ import BankConnectionCard from '../components/BankConnectionCard';
 export default function AccountsPage() {
     const [linkToken, setLinkToken] = useState<string | null>(null);
     const [error, setError] = useState('');
+    const [mfaMessage, setMfaMessage] = useState('');
     const [isConnecting, setIsConnecting] = useState(false);
     const [connections, setConnections] = useState<BankConnection[]>([]);
     const [isLoading, setIsLoading] = useState(true);
@@ -61,6 +63,7 @@ export default function AccountsPage() {
 
     async function initializeLink() {
         setError('');
+        setMfaMessage('');
         setNotice(null);
         setIsConnecting(true);
         setLinkToken(null);
@@ -68,7 +71,9 @@ export default function AccountsPage() {
             const data = await postJson<{ link_token: string }>('/generate_link_token');
             setLinkToken(data.link_token);
         } catch (error) {
-            setError(error instanceof Error ? error.message : 'Could not prepare the bank connection.');
+            // 428: the server requires two-step verification before linking a bank.
+            if (error instanceof ApiError && error.status === 428) setMfaMessage(error.message);
+            else setError(error instanceof Error ? error.message : 'Could not prepare the bank connection.');
             setIsConnecting(false);
         }
     }
@@ -143,10 +148,13 @@ export default function AccountsPage() {
                     </Button>
                 </Stack>
             </Stack>
-            <Stack spacing={2} sx={{ mb: connections.length > 0 || error || notice || isLoading ? 3 : 0 }}>
+            <Stack spacing={2} sx={{ mb: connections.length > 0 || error || mfaMessage || notice || isLoading ? 3 : 0 }}>
                 {error && <Alert severity="error" action={
                     <Button color="inherit" size="small" disabled={isBusy} onClick={retrySavedAccounts}>Reload list</Button>
                 }>{error}</Alert>}
+                {mfaMessage && <Alert severity="warning" action={
+                    <Button color="inherit" size="small" component={RouterLink} to="/profile">Go to Profile</Button>
+                }>{mfaMessage}</Alert>}
                 {linkError && <Alert severity="error" action={
                     <Button color="inherit" size="small" onClick={() => window.location.reload()}>Reload page</Button>
                 }>The bank connection window could not load. Reload the page and try again.</Alert>}

@@ -15,6 +15,7 @@ import { styled } from '@mui/material/styles';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { forgotPassword } from '../api/passwordReset';
+import { ApiError } from '../api/client';
 import Dialog from '@mui/material/Dialog';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
@@ -66,7 +67,9 @@ const LoginContainer = styled(Stack)(({ theme }) => ({
 export default function Login() {
     const navigate = useNavigate();
     const location = useLocation();
-    const { signIn } = useAuth();
+    const { signIn, verifyCode } = useAuth();
+    const [needsCode, setNeedsCode] = React.useState(false);
+    const [code, setCode] = React.useState('');
     const [submitError, setSubmitError] = React.useState('');
     const [isSubmitting, setIsSubmitting] = React.useState(false);
     const [usernameError, setUsernameError] = React.useState(false);
@@ -109,22 +112,36 @@ export default function Login() {
         event.preventDefault();
         if (isSubmitting) return;
         setSubmitError('');
-        if (!validateInputs()) {
+        if (!needsCode && !validateInputs()) {
             return;
         }
 
         setIsSubmitting(true);
         try {
-            await signIn(formData);
+            if (needsCode) {
+                await verifyCode(code);
+            } else if (await signIn(formData)) {
+                setNeedsCode(true);
+                setFormData(previous => ({ ...previous, password: '' }));
+                return;
+            }
             const from: unknown = location.state?.from;
             const destination = typeof from === 'string' && from.startsWith('/') && !from.startsWith('//')
                 ? from : '/accounts';
             navigate(destination, { replace: true });
         } catch (error) {
+            // 401 on the code step: the pending login expired, so start over with the password.
+            if (needsCode && error instanceof ApiError && error.status === 401) backToPassword();
             setSubmitError(error instanceof Error ? error.message : 'Could not log in. Please try again.');
         } finally {
             setIsSubmitting(false);
         }
+    };
+
+    const backToPassword = () => {
+        setNeedsCode(false);
+        setCode('');
+        setSubmitError('');
     };
 
     const validateInputs = () => {
@@ -163,7 +180,7 @@ export default function Login() {
                         variant="h4"
                         sx={{ width: '100%', fontSize: 'clamp(2rem, 10vw, 2.15rem)' }}
                     >
-                        Login
+                        {needsCode ? 'Enter your code' : 'Login'}
                     </Typography>
                     <Box
                         component="form"
@@ -177,57 +194,86 @@ export default function Login() {
                         }}
                     >
                         {submitError && <Alert severity="error">{submitError}</Alert>}
-                        <FormControl>
-                            <FormLabel htmlFor="username">Username</FormLabel>
-                            <TextField
-                                error={usernameError}
-                                onChange={handleChange}
-                                value={formData.username}
-                                disabled={isSubmitting}
-                                helperText={usernameErrorMessage}
-                                id="username"
-                                type="text"
-                                name="username"
-                                placeholder="username"
-                                autoComplete="username"
-                                autoFocus
-                                required
-                                fullWidth
-                                variant="outlined"
-                                color={usernameError ? 'error' : 'primary'}
-                            />
-                        </FormControl>
-                        <FormControl>
-                            <FormLabel htmlFor="password">Password</FormLabel>
-                            <TextField
-                                error={passwordError}
-                                onChange={handleChange}
-                                value={formData.password}
-                                disabled={isSubmitting}
-                                helperText={passwordErrorMessage}
-                                name="password"
-                                placeholder="••••••"
-                                type="password"
-                                id="password"
-                                autoComplete="current-password"
-                                required
-                                fullWidth
-                                variant="outlined"
-                                color={passwordError ? 'error' : 'primary'}
-                            />
-                        </FormControl>
-                        <Button
-                            type="submit"
-                            fullWidth
-                            variant="contained"
-                            disabled={isSubmitting}
-                        >
-                            {isSubmitting ? 'Logging in…' : 'Login'}
-                        </Button>
-                        <Link component="button" type="button" variant="body2" onClick={() => setForgotOpen(true)}
-                            sx={{ alignSelf: 'center' }}>
-                            Forgot your password?
-                        </Link>
+                        {needsCode ? (
+                            <>
+                                <FormControl>
+                                    <FormLabel htmlFor="code">Authentication code</FormLabel>
+                                    <TextField
+                                        id="code"
+                                        name="code"
+                                        value={code}
+                                        onChange={event => setCode(event.target.value)}
+                                        disabled={isSubmitting}
+                                        helperText="The 6-digit code from your authenticator app, or a recovery code."
+                                        autoComplete="one-time-code"
+                                        autoFocus
+                                        required
+                                        fullWidth
+                                    />
+                                </FormControl>
+                                <Button type="submit" fullWidth variant="contained" disabled={isSubmitting || !code.trim()}>
+                                    {isSubmitting ? 'Checking…' : 'Verify'}
+                                </Button>
+                                <Link component="button" type="button" variant="body2" onClick={backToPassword}
+                                    sx={{ alignSelf: 'center' }}>
+                                    Back to login
+                                </Link>
+                            </>
+                        ) : (
+                            <>
+                                <FormControl>
+                                    <FormLabel htmlFor="username">Username</FormLabel>
+                                    <TextField
+                                        error={usernameError}
+                                        onChange={handleChange}
+                                        value={formData.username}
+                                        disabled={isSubmitting}
+                                        helperText={usernameErrorMessage}
+                                        id="username"
+                                        type="text"
+                                        name="username"
+                                        placeholder="username"
+                                        autoComplete="username"
+                                        autoFocus
+                                        required
+                                        fullWidth
+                                        variant="outlined"
+                                        color={usernameError ? 'error' : 'primary'}
+                                    />
+                                </FormControl>
+                                <FormControl>
+                                    <FormLabel htmlFor="password">Password</FormLabel>
+                                    <TextField
+                                        error={passwordError}
+                                        onChange={handleChange}
+                                        value={formData.password}
+                                        disabled={isSubmitting}
+                                        helperText={passwordErrorMessage}
+                                        name="password"
+                                        placeholder="••••••"
+                                        type="password"
+                                        id="password"
+                                        autoComplete="current-password"
+                                        required
+                                        fullWidth
+                                        variant="outlined"
+                                        color={passwordError ? 'error' : 'primary'}
+                                    />
+                                </FormControl>
+                                <Button
+                                    type="submit"
+                                    fullWidth
+                                    variant="contained"
+                                    disabled={isSubmitting}
+                                >
+                                    {isSubmitting ? 'Logging in…' : 'Login'}
+                                </Button>
+                                <Link component="button" type="button" variant="body2" onClick={() => setForgotOpen(true)}
+                                    sx={{ alignSelf: 'center' }}>
+                                    Forgot your password?
+                                </Link>
+                            </>
+                        )}
                     </Box>
                     <Divider>or</Divider>
                     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>

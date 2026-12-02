@@ -15,6 +15,7 @@ import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { useAuth } from '../auth/AuthContext';
+import TwoStepSettings from '../components/TwoStepSettings';
 import { changePassword, deleteAccount, getProfile, removePicture, updateProfile, uploadPicture } from '../api/profile';
 import type { Profile } from '../api/profile';
 
@@ -133,6 +134,8 @@ export default function ProfilePage() {
             <Button type="submit" variant="contained" color="success" disabled={busy || passwords.next.length < 8}>Change password</Button>
           </Stack>
         </Paper>
+
+        <TwoStepSettings />
 
         <Divider />
         <Stack spacing={1} sx={{ alignItems: 'flex-start' }}>

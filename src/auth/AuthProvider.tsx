@@ -48,15 +48,25 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => onSessionExpired(clearSession), [clearSession]);
 
-  const authenticate = async (url: string, details: LoginCredentials | SignupDetails) => {
-    const user = await postJson<AuthUser>(url, details);
+  const setSignedIn = (user: AuthUser) => {
     // An older startup check must not overwrite a newly authenticated session.
     sessionVersion.current += 1;
     setSession({ user, isLoading: false, error: null });
   };
 
-  const signIn = (credentials: LoginCredentials) => authenticate('/api/auth/login', credentials);
-  const signUp = (details: SignupDetails) => authenticate('/api/auth/signup', details);
+  const signIn = async (credentials: LoginCredentials) => {
+    const result = await postJson<AuthUser | { mfaRequired: true }>('/api/auth/login', credentials);
+    if ('mfaRequired' in result) {
+      clearSession(); // the server signed out whoever held this session
+      return true;
+    }
+    setSignedIn(result);
+    return false;
+  };
+  const verifyCode = async (code: string) =>
+    setSignedIn(await postJson<AuthUser>('/api/auth/login/mfa', { code }));
+  const signUp = async (details: SignupDetails) =>
+    setSignedIn(await postJson<AuthUser>('/api/auth/signup', details));
 
   const signOut = async () => {
     await postJson<void>('/api/auth/logout');
@@ -64,7 +74,7 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ ...session, refreshSession, signIn, signUp, signOut }}>
+    <AuthContext.Provider value={{ ...session, refreshSession, signIn, verifyCode, signUp, signOut }}>
       {children}
     </AuthContext.Provider>
   );
