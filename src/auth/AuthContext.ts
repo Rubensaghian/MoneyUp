@@ -9,7 +9,9 @@ export type AuthState = {
   isLoading: boolean;
   error: string | null;
   refreshSession: () => Promise<void>;
-  signIn: (credentials: LoginCredentials) => Promise<void>;
+  /** Resolves true when the password was right but a code is still needed (nothing is signed in yet). */
+  signIn: (credentials: LoginCredentials) => Promise<boolean>;
+  verifyCode: (code: string) => Promise<void>;
   signUp: (details: SignupDetails) => Promise<void>;
   signOut: () => Promise<void>;
 };

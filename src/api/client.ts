@@ -7,6 +7,15 @@ export type AuthUser = {
   username: string;
 };
 
+export class ApiError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
 const sessionExpiredListeners = new Set<() => void>();
 
 export function onSessionExpired(listener: () => void): () => void {
@@ -65,7 +74,7 @@ async function sendJson<T>(method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', url: str
     if (response.status === 401) {
       sessionExpiredListeners.forEach(listener => listener());
     }
-    throw new Error(await errorMessage(response, 'The request failed. Please try again.'));
+    throw new ApiError(await errorMessage(response, 'The request failed. Please try again.'), response.status);
   }
 
   if (response.status === 204) return undefined as T;
