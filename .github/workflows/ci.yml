@@ -17,3 +17,11 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run build
+
+  deploy:
+    # The backend repo builds this repo's main into the Render image, so trigger a rebuild.
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - run: curl -fsS -X POST "${{ secrets.RENDER_DEPLOY_HOOK }}"
