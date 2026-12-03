@@ -27,6 +27,8 @@ export default function AccountsPage() {
     const [isSaving, setIsSaving] = useState(false);
     const [notice, setNotice] = useState<{ severity: 'success' | 'warning'; message: string } | null>(null);
     const openedToken = useRef<string | null>(null);
+    // Set while Link is reopening an existing bank ("update mode"), null while adding one.
+    const reconnectId = useRef<string | null>(null);
 
     useEffect(() => {
         const controller = new AbortController();
@@ -61,14 +63,16 @@ export default function AccountsPage() {
         }
     }
 
-    async function initializeLink() {
+    async function initializeLink(connectionId: string | null = null) {
+        reconnectId.current = connectionId;
         setError('');
         setMfaMessage('');
         setNotice(null);
         setIsConnecting(true);
         setLinkToken(null);
         try {
-            const data = await postJson<{ link_token: string }>('/generate_link_token');
+            const data = await postJson<{ link_token: string }>(
+                connectionId ? `/api/connections/${connectionId}/link_token` : '/generate_link_token');
             setLinkToken(data.link_token);
         } catch (error) {
             // 428: the server requires two-step verification before linking a bank.
@@ -79,7 +83,9 @@ export default function AccountsPage() {
     }
 
     const handleLinkSuccess = useCallback(async (publicToken: string | null) => {
-        if (!publicToken) {
+        const reconnecting = reconnectId.current;
+        // A reconnect must not exchange the token: that would add the same bank a second time.
+        if (!reconnecting && !publicToken) {
             setError('The bank connection could not be completed. Please try again.');
             setIsConnecting(false);
             setLinkToken(null);
@@ -88,10 +94,12 @@ export default function AccountsPage() {
         setError('');
         setIsSaving(true);
         try {
-            const result = await postJson<ConnectionSetupResponse>('/swap_public_token', { public_token: publicToken });
+            const result = reconnecting
+                ? await postJson<ConnectionSetupResponse>(`/api/connections/${reconnecting}/reconnected`)
+                : await postJson<ConnectionSetupResponse>('/swap_public_token', { public_token: publicToken });
             const initializationMessage = result.initialized
                 ? ''
-                : 'Bank linked, but some account or transaction data could not be loaded.';
+                : `Bank ${reconnecting ? 'reconnected' : 'linked'}, but some account or transaction data could not be loaded.`;
             setNotice({
                 severity: result.initialized ? 'success' : 'warning',
                 message: initializationMessage || 'Your bank is connected and its accounts are saved.',
@@ -143,7 +151,7 @@ export default function AccountsPage() {
                 </Box>
                 <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
                     <Button variant="contained" color="success" disabled={isBusy} loading={isLinkBusy || isSaving}
-                        onClick={initializeLink} id="startLink">
+                        onClick={() => initializeLink()} id="startLink">
                         {isSaving ? 'Saving connection…' : isLinkBusy ? 'Connecting…' : 'Connect bank'}
                     </Button>
                 </Stack>
@@ -178,12 +186,13 @@ export default function AccountsPage() {
                     <Typography color="text.secondary" sx={{ maxWidth: 440, mx: 'auto', mb: 3 }}>
                         Connect a bank to see its checking, savings, and credit accounts grouped together.
                     </Typography>
-                    <Button variant="contained" color="success" disabled={isBusy} onClick={initializeLink}>Connect your first bank</Button>
+                    <Button variant="contained" color="success" disabled={isBusy} onClick={() => initializeLink()}>Connect your first bank</Button>
                 </Paper>
             )}
             <Stack spacing={3}>
                 {connections.map((connection, index) => (
-                    <BankConnectionCard key={connection.id} connection={connection} number={index + 1} />
+                    <BankConnectionCard key={connection.id} connection={connection} number={index + 1}
+                        onReconnect={initializeLink} reconnectDisabled={isBusy} />
                 ))}
             </Stack>
         <AutoRefreshPrompt onRefresh={() => void reloadSavedAccounts().catch(() => setError('Could not load your accounts.'))} />

@@ -21,6 +21,10 @@ export type BankConnection = {
   id: string;
   institutionName: string | null;
   accountsLastFetchedAt: string | null;
+  // Optional: the frontend can deploy before the backend sends these.
+  errorCode?: string | null;
+  transactionsSyncedAt?: string | null;
+  transactionsFailedAt?: string | null;
   accounts: BankAccount[];
 };
 
