@@ -20,14 +20,10 @@ type Props = {
 };
 
 export default function BankConnectionCard({ connection, number, onReconnect, reconnectDisabled }: Props) {
-  const { errorCode, transactionsSyncedAt, transactionsFailedAt } = connection;
-  const expiring = errorCode?.startsWith('PENDING_');
-  // Logging in again only helps with login and expiry problems.
-  const canReconnect = errorCode === 'ITEM_LOGIN_REQUIRED' || expiring;
+  const { errorCode, transactionsSyncedAt } = connection;
+  // Only warn about what the user can fix by logging in again; other failures are logged on the server.
   const problem = errorCode === 'ITEM_LOGIN_REQUIRED' ? 'Log in to this bank again to keep it updating.'
-    : expiring ? 'This bank connection will stop working soon. Reconnect to keep it updating.'
-    : errorCode ? 'The last account update for this bank failed.'
-    : transactionsFailedAt ? 'The last transaction update for this bank failed.'
+    : errorCode?.startsWith('PENDING_') ? 'This bank connection will stop working soon. Reconnect to keep it updating.'
     : null;
   const institutionName = connection.institutionName?.trim();
   const heading = institutionName || `Bank connection ${number}`;
@@ -60,10 +56,10 @@ export default function BankConnectionCard({ connection, number, onReconnect, re
           <Chip label={`${connection.accounts.length} ${connection.accounts.length === 1 ? 'account' : 'accounts'}`} size="small" variant="outlined" />
         </Stack>
         {problem && (
-          <Alert severity="warning" sx={{ mt: 2 }} action={canReconnect && (
+          <Alert severity="warning" sx={{ mt: 2 }} action={
             <Button color="inherit" size="small" disabled={reconnectDisabled} onClick={() => onReconnect(connection.id)}
               aria-label={`Reconnect ${heading}`}>Reconnect</Button>
-          )}>{problem}</Alert>
+          }>{problem}</Alert>
         )}
         {!institutionName && (
           <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
