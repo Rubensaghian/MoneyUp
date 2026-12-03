@@ -16,7 +16,9 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { useAuth } from '../auth/AuthContext';
 import TwoStepSettings from '../components/TwoStepSettings';
-import { changePassword, deleteAccount, getProfile, removePicture, updateProfile, uploadPicture } from '../api/profile';
+import { changePassword, confirmEmailChange, deleteAccount, getProfile, removePicture, startEmailChange, updateProfile,
+  uploadPicture } from '../api/profile';
+import { getMfaStatus } from '../api/mfa';
 import type { Profile } from '../api/profile';
 
 export default function ProfilePage() {
@@ -27,6 +29,9 @@ export default function ProfilePage() {
   const [pictureVersion, setPictureVersion] = useState(0);
   const [deleting, setDeleting] = useState(false);
   const [deletePassword, setDeletePassword] = useState('');
+  // Set while a new email waits for its password and then its code.
+  const [emailChange, setEmailChange] = useState<{ email: string; sent: boolean } | null>(null);
+  const [emailSecret, setEmailSecret] = useState(''); // the password, then the code
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
@@ -46,7 +51,7 @@ export default function ProfilePage() {
     setNotice('');
     try {
       await action();
-      setNotice(success);
+      if (success) setNotice(success);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'The request failed. Please try again.');
     } finally {
@@ -57,10 +62,39 @@ export default function ProfilePage() {
   const saveDetails = (event: FormEvent) => {
     event.preventDefault();
     void run(async () => {
-      const updated = await updateProfile(form);
+      // With two-step on, a new email has to be confirmed by a code sent to it.
+      const confirmFirst = form.email.toLowerCase() !== profile?.email && (await getMfaStatus()).enabled;
+      const updated = await updateProfile(confirmFirst ? { ...form, email: profile!.email } : form);
       setProfile(updated);
       await refreshSession(); // the nav shows the username
-    }, 'Profile updated.');
+      if (confirmFirst) setEmailChange({ email: form.email, sent: false });
+      else setNotice('Profile updated.');
+    }, '');
+  };
+
+  const closeEmailChange = () => {
+    setEmailChange(null);
+    setEmailSecret('');
+    setError('');
+    setForm(previous => ({ ...previous, email: profile?.email ?? previous.email }));
+  };
+
+  const submitEmailChange = (event: FormEvent) => {
+    event.preventDefault();
+    if (!emailChange) return;
+    void run(async () => {
+      if (!emailChange.sent) {
+        await startEmailChange(emailSecret, emailChange.email);
+        setEmailChange({ ...emailChange, sent: true });
+      } else {
+        const updated = await confirmEmailChange(emailSecret);
+        setProfile(updated);
+        setForm({ username: updated.username, email: updated.email });
+        setEmailChange(null);
+        setNotice('Email changed.');
+      }
+      setEmailSecret('');
+    }, '');
   };
 
   const savePassword = (event: FormEvent) => {
@@ -144,6 +178,27 @@ export default function ProfilePage() {
           <Button color="error" variant="outlined" disabled={busy} onClick={() => setDeleting(true)}>Delete my account</Button>
         </Stack>
       </Stack>}
+      <Dialog open={emailChange !== null} onClose={() => { if (!busy) closeEmailChange(); }} aria-labelledby="email-change-title"
+        fullWidth maxWidth="xs">
+        <form onSubmit={submitEmailChange}>
+          <DialogTitle id="email-change-title">Confirm your new email</DialogTitle>
+          <DialogContent>
+            {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+            <DialogContentText sx={{ mb: 2, overflowWrap: 'anywhere' }}>
+              {emailChange?.sent
+                ? `Enter the 6-digit code we sent to ${emailChange.email}.`
+                : `Enter your password and we'll email a code to ${emailChange?.email}.`}
+            </DialogContentText>
+            <TextField key={emailChange?.sent ? 'code' : 'password'} label={emailChange?.sent ? 'Code' : 'Password'}
+              type={emailChange?.sent ? 'text' : 'password'} autoComplete={emailChange?.sent ? 'one-time-code' : 'current-password'}
+              fullWidth autoFocus value={emailSecret} onChange={event => setEmailSecret(event.target.value)} />
+          </DialogContent>
+          <DialogActions>
+            <Button disabled={busy} onClick={closeEmailChange}>Cancel</Button>
+            <Button type="submit" disabled={busy || !emailSecret}>{emailChange?.sent ? 'Confirm' : 'Send code'}</Button>
+          </DialogActions>
+        </form>
+      </Dialog>
       <Dialog open={deleting} onClose={() => { if (!busy) setDeleting(false); }} aria-labelledby="delete-account-title">
         <DialogTitle id="delete-account-title">Delete your account?</DialogTitle>
         <DialogContent>

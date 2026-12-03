@@ -100,7 +100,7 @@ export default function TwoStepSettings() {
         </Stack>}
 
         {status?.enabled && <Stack component="form" onSubmit={turnOff} spacing={2}>
-          <Typography>On. To turn it off or change your email, enter your password.</Typography>
+          <Typography>On. To turn it off, enter your password.</Typography>
           {passwordField}
           <Button type="submit" color="error" variant="outlined" disabled={busy || !password}>Turn off</Button>
         </Stack>}
