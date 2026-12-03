@@ -1,5 +1,7 @@
+import Alert from '@mui/material/Alert';
 import Avatar from '@mui/material/Avatar';
 import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
 import CardContent from '@mui/material/CardContent';
 import Chip from '@mui/material/Chip';
@@ -10,9 +12,19 @@ import Typography from '@mui/material/Typography';
 import type { BankConnection } from '../api/accounts';
 import { formatMoney } from '../utils/format';
 
-type Props = { connection: BankConnection; number: number };
+type Props = {
+  connection: BankConnection;
+  number: number;
+  onReconnect: (connectionId: string) => void;
+  reconnectDisabled: boolean;
+};
 
-export default function BankConnectionCard({ connection, number }: Props) {
+export default function BankConnectionCard({ connection, number, onReconnect, reconnectDisabled }: Props) {
+  const { errorCode, transactionsSyncedAt } = connection;
+  // Only warn about what the user can fix by logging in again; other failures are logged on the server.
+  const problem = errorCode === 'ITEM_LOGIN_REQUIRED' ? 'Log in to this bank again to keep it updating.'
+    : errorCode?.startsWith('PENDING_') ? 'This bank connection will stop working soon. Reconnect to keep it updating.'
+    : null;
   const institutionName = connection.institutionName?.trim();
   const heading = institutionName || `Bank connection ${number}`;
   const initials = institutionName
@@ -34,10 +46,21 @@ export default function BankConnectionCard({ connection, number }: Props) {
                   ? `Details retrieved ${new Date(connection.accountsLastFetchedAt).toLocaleString()}`
                   : 'Account details have not been retrieved yet'}
               </Typography>
+              {transactionsSyncedAt && (
+                <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+                  Transactions synced {new Date(transactionsSyncedAt).toLocaleString()}
+                </Typography>
+              )}
             </Box>
           </Stack>
           <Chip label={`${connection.accounts.length} ${connection.accounts.length === 1 ? 'account' : 'accounts'}`} size="small" variant="outlined" />
         </Stack>
+        {problem && (
+          <Alert severity="warning" sx={{ mt: 2 }} action={
+            <Button color="inherit" size="small" disabled={reconnectDisabled} onClick={() => onReconnect(connection.id)}
+              aria-label={`Reconnect ${heading}`}>Reconnect</Button>
+          }>{problem}</Alert>
+        )}
         {!institutionName && (
           <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
             Bank name unavailable. Details will appear here once your bank syncs.
