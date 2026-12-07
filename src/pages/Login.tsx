@@ -197,15 +197,16 @@ export default function Login() {
                         {needsCode ? (
                             <>
                                 <FormControl>
-                                    <FormLabel htmlFor="code">Authentication code</FormLabel>
+                                    <FormLabel htmlFor="code">Code from your email</FormLabel>
                                     <TextField
                                         id="code"
                                         name="code"
                                         value={code}
                                         onChange={event => setCode(event.target.value)}
                                         disabled={isSubmitting}
-                                        helperText="The 6-digit code from your authenticator app, or a recovery code."
+                                        helperText="We emailed you a 6-digit code. Not there? Check spam, or go back and log in again for a new one."
                                         autoComplete="one-time-code"
+                                        slotProps={{ htmlInput: { inputMode: 'numeric' } }}
                                         autoFocus
                                         required
                                         fullWidth
