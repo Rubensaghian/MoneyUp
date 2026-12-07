@@ -14,10 +14,12 @@ import { getAccounts } from '../api/accounts';
 import type { BankAccount } from '../api/accounts';
 import { getBudgets } from '../api/budgets';
 import type { Budget } from '../api/budgets';
+import { categoryLabels } from '../api/categories';
+import type { TransactionCategory } from '../api/categories';
 import { getTransactions } from '../api/transactions';
 import { formatDate, formatMoney } from '../utils/format';
 
-type Recent = { id: string; merchant: string; account: string; date: string; amount: number; currency: string | null };
+type Recent = { id: string; merchant: string; account: string; date: string; amount: number; currency: string | null; category: TransactionCategory };
 
 // Plaid reports owed balances on credit/loan accounts as positive numbers.
 const isLiability = (a: BankAccount) => a.type === 'credit' || a.type === 'loan';
@@ -43,7 +45,7 @@ export default function MainPage() {
                 setRecent(byAccount
                     .flatMap(a => a.transactions.map(t => ({
                         id: t.id, merchant: t.merchantName ?? 'Transaction', account: a.name,
-                        date: t.date, amount: t.amount, currency: t.currencyCode,
+                        date: t.date, amount: t.amount, currency: t.currencyCode, category: t.category,
                     })))
                     .sort((x, y) => y.date.localeCompare(x.date))
                     .slice(0, 8));
@@ -119,7 +121,7 @@ export default function MainPage() {
                         </HStack>
                         <List hasDividers>
                             {recent.map(t => (
-                                <ListItem key={t.id} label={t.merchant} description={`${t.account} · ${formatDate(t.date)}`}
+                                <ListItem key={t.id} label={t.merchant} description={`${t.account} · ${categoryLabels[t.category]} · ${formatDate(t.date)}`}
                                     endContent={<Text hasTabularNumbers color={t.amount < 0 ? 'accent' : 'primary'}>
                                         {t.amount < 0 ? '+' : ''}{formatMoney(Math.abs(t.amount), t.currency)}
                                     </Text>} />

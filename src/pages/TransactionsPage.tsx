@@ -19,7 +19,9 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { Link as RouterLink } from 'react-router-dom';
 import AutoRefreshPrompt from '../components/AutoRefreshPrompt';
-import { getTransactions } from '../api/transactions';
+import { categories, categoryLabels } from '../api/categories';
+import type { TransactionCategory } from '../api/categories';
+import { getTransactions, setTransactionCategory } from '../api/transactions';
 import type { AccountTransactions } from '../api/transactions';
 
 const PAGE_SIZE = 25;
@@ -53,6 +55,8 @@ export default function TransactionsPage() {
     const [search, setSearch] = useState('');
     const [accountId, setAccountId] = useState('');
     const [status, setStatus] = useState('all');
+    const [category, setCategory] = useState('');
+    const [savingId, setSavingId] = useState<string | null>(null);
     const [page, setPage] = useState(1);
 
     useEffect(() => {
@@ -78,6 +82,24 @@ export default function TransactionsPage() {
         setReloadVersion(previous => previous + 1);
     }
 
+    async function changeCategory(id: string, next: TransactionCategory | null) {
+        if (savingId !== null) return;
+        setSavingId(id);
+        setError('');
+        try {
+            const saved = await setTransactionCategory(id, next);
+            setAccounts(previous => previous && previous.map(account => ({
+                ...account,
+                transactions: account.transactions.map(t => t.id === id
+                    ? { ...t, category: saved.category, categoryOverridden: saved.categoryOverridden } : t),
+            })));
+        } catch (error) {
+            setError(error instanceof Error ? error.message : 'Could not change this category.');
+        } finally {
+            setSavingId(null);
+        }
+    }
+
     const transactions = (accounts ?? []).flatMap(account => account.transactions.map(transaction => ({
         ...transaction,
         accountId: account.accountId,
@@ -88,6 +110,7 @@ export default function TransactionsPage() {
     const query = search.trim().toLocaleLowerCase();
     const filtered = transactions.filter(transaction =>
         (!accountId || transaction.accountId === accountId)
+        && (!category || transaction.category === category)
         && (status === 'all' || (status === 'pending' ? transaction.pending : !transaction.pending))
         && (!query || `${transaction.merchantName ?? 'Bank transaction'} ${transaction.accountName}`
             .toLocaleLowerCase().includes(query)),
@@ -96,12 +119,13 @@ export default function TransactionsPage() {
     const currentPage = Math.min(page, pageCount);
     const firstRow = (currentPage - 1) * PAGE_SIZE;
     const visibleTransactions = filtered.slice(firstRow, firstRow + PAGE_SIZE);
-    const hasFilters = Boolean(search || accountId || status !== 'all');
+    const hasFilters = Boolean(search || accountId || category || status !== 'all');
 
     function clearFilters() {
         setSearch('');
         setAccountId('');
         setStatus('all');
+        setCategory('');
         setPage(1);
     }
 
@@ -146,6 +170,13 @@ export default function TransactionsPage() {
                                     </MenuItem>
                                 ))}
                             </TextField>
+                            <TextField id="transaction-category" select label="Category" size="small" fullWidth
+                                value={category} onChange={event => { setCategory(event.target.value); setPage(1); }}
+                                slotProps={{ inputLabel: { shrink: true }, select: { displayEmpty: true } }}
+                                sx={{ width: { xs: '100%', md: 200 } }}>
+                                <MenuItem value="">All categories</MenuItem>
+                                {categories.map(value => <MenuItem key={value} value={value}>{categoryLabels[value]}</MenuItem>)}
+                            </TextField>
                             <TextField id="transaction-status" select label="Status" size="small" fullWidth
                                 value={status} onChange={event => { setStatus(event.target.value); setPage(1); }}
                                 sx={{ width: { xs: '100%', md: 170 } }}>
@@ -185,12 +216,13 @@ export default function TransactionsPage() {
                                 {hasFilters && <Button size="small" color="success" onClick={clearFilters}>Clear filters</Button>}
                             </Stack>
                             <TableContainer role="region" aria-label="Transactions table" tabIndex={0}>
-                                <Table aria-label="Transactions, newest first" sx={{ minWidth: 690 }}>
+                                <Table aria-label="Transactions, newest first" sx={{ minWidth: 860 }}>
                                     <TableHead>
                                         <TableRow sx={{ bgcolor: 'action.hover' }}>
                                             <TableCell sortDirection="desc">Date</TableCell>
                                             <TableCell>Merchant</TableCell>
                                             <TableCell>Account</TableCell>
+                                            <TableCell>Category</TableCell>
                                             <TableCell>Status</TableCell>
                                             <TableCell align="right">Amount</TableCell>
                                         </TableRow>
@@ -212,6 +244,19 @@ export default function TransactionsPage() {
                                                             sx={{ display: 'block', textTransform: 'capitalize' }}>
                                                             {transaction.accountSubtype.replaceAll('_', ' ')}
                                                         </Typography>
+                                                    )}
+                                                </TableCell>
+                                                <TableCell>
+                                                    <TextField select size="small" variant="standard" value={transaction.category}
+                                                        disabled={savingId !== null} sx={{ minWidth: 150 }}
+                                                        aria-label={`Category for ${transaction.merchantName?.trim() || 'bank transaction'} on ${formatDate(transaction.date)}`}
+                                                        onChange={event => void changeCategory(transaction.id, event.target.value as TransactionCategory)}>
+                                                        {categories.map(value => <MenuItem key={value} value={value}>{categoryLabels[value]}</MenuItem>)}
+                                                    </TextField>
+                                                    {transaction.categoryOverridden && (
+                                                        <Button size="small" color="inherit" disabled={savingId !== null}
+                                                            sx={{ display: 'block', p: 0, minWidth: 0 }}
+                                                            onClick={() => void changeCategory(transaction.id, null)}>Reset to bank's</Button>
                                                     )}
                                                 </TableCell>
                                                 <TableCell>
