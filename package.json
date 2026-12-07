@@ -11,9 +11,13 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@astryxdesign/cli": "^0.7.20",
+    "@astryxdesign/core": "^0.7.20",
+    "@astryxdesign/theme-neutral": "^0.7.20",
     "@emotion/react": "^11.14.0",
     "@emotion/styled": "^11.14.1",
     "@mui/material": "^9.5.0",
+    "@stylexjs/stylex": "^0.19.2",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
     "react-plaid-link": "^5.0.0",
