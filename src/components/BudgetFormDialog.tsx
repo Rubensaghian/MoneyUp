@@ -15,6 +15,8 @@ import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import type { BankConnection } from '../api/accounts';
+import { categories, categoryLabels } from '../api/categories';
+import type { TransactionCategory } from '../api/categories';
 import { createBudget, intervalLabels, updateBudget } from '../api/budgets';
 import type { Budget, BudgetAccount, BudgetInterval } from '../api/budgets';
 
@@ -31,6 +33,7 @@ export default function BudgetFormDialog({ budget, connections, onClose, onSaved
   const [interval, setInterval] = useState<BudgetInterval>(budget?.interval ?? 'MONTHLY');
   const [currency, setCurrency] = useState(budget?.currencyCode ?? 'USD');
   const [accountIds, setAccountIds] = useState(budget?.accounts.map(account => account.id) ?? []);
+  const [selectedCategories, setSelectedCategories] = useState<TransactionCategory[]>(budget?.categories ?? []);
   const [error, setError] = useState('');
   const [isSaving, setIsSaving] = useState(false);
 
@@ -57,7 +60,7 @@ export default function BudgetFormDialog({ budget, connections, onClose, onSaved
     }
     setError('');
     setIsSaving(true);
-    const input = { name: name.trim(), amount: limit, interval, currencyCode: currency, accountIds };
+    const input = { name: name.trim(), amount: limit, interval, currencyCode: currency, accountIds, categories: selectedCategories };
     try {
       const saved = budget ? await updateBudget(budget.id, input) : await createBudget(input);
       onSaved(saved);
@@ -87,6 +90,17 @@ export default function BudgetFormDialog({ budget, connections, onClose, onSaved
             <TextField select label="Resets" value={interval} disabled={isSaving}
               onChange={event => setInterval(event.target.value as BudgetInterval)}>
               {Object.entries(intervalLabels).map(([value, label]) => <MenuItem key={value} value={value}>{label}</MenuItem>)}
+            </TextField>
+            <TextField select label="Categories" value={selectedCategories} disabled={isSaving}
+              helperText="Count only spending in these categories. Leave empty to count everything."
+              slotProps={{ select: { multiple: true, renderValue: value => (value as TransactionCategory[]).length === 0
+                ? 'All categories' : (value as TransactionCategory[]).map(category => categoryLabels[category]).join(', ') } }}
+              onChange={event => setSelectedCategories(event.target.value as unknown as TransactionCategory[])}>
+              {categories.map(category => (
+                <MenuItem key={category} value={category}>
+                  <Checkbox color="success" checked={selectedCategories.includes(category)} />{categoryLabels[category]}
+                </MenuItem>
+              ))}
             </TextField>
             <Box component="fieldset" sx={{ border: 0, p: 0, m: 0, minWidth: 0 }}>
               <Typography component="legend" variant="subtitle1" sx={{ mb: 0.5 }}>Accounts in this budget</Typography>

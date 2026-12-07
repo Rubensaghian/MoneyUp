@@ -18,6 +18,7 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { getBudget, intervalLabels, setTransactionExcluded } from '../api/budgets';
 import type { Budget, BudgetDetail, BudgetTransaction } from '../api/budgets';
+import { categoryLabels } from '../api/categories';
 import { formatDate, formatMoney } from '../utils/format';
 
 type Props = {
@@ -135,9 +136,9 @@ export default function BudgetDetailPanel({ budget, onSummaryChange, onBusyChang
           ) : detail && (
             <>
               <TableContainer role="region" aria-label="Budget transactions table" tabIndex={0}>
-                <Table aria-label="Posted transactions in this budget" sx={{ minWidth: 720 }}>
+                <Table aria-label="Posted transactions in this budget" sx={{ minWidth: 880 }}>
                   <TableHead><TableRow>
-                    <TableCell sortDirection="desc">Date</TableCell><TableCell>Merchant</TableCell><TableCell>Account</TableCell>
+                    <TableCell sortDirection="desc">Date</TableCell><TableCell>Merchant</TableCell><TableCell>Account</TableCell><TableCell>Category</TableCell>
                     <TableCell>Budget treatment</TableCell><TableCell align="right">Amount</TableCell><TableCell align="right">Action</TableCell>
                   </TableRow></TableHead>
                   <TableBody>
@@ -148,6 +149,7 @@ export default function BudgetDetailPanel({ budget, onSummaryChange, onBusyChang
                           {transaction.merchantName?.trim() || 'Bank transaction'}
                         </TableCell>
                         <TableCell>{transaction.accountName}</TableCell>
+                        <TableCell>{categoryLabels[transaction.category]}</TableCell>
                         <TableCell><Chip size="small" variant="outlined" label={treatments[transaction.treatment]}
                           color={transaction.treatment === 'COUNTED' ? 'success' : 'default'} /></TableCell>
                         <TableCell align="right" sx={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
