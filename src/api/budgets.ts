@@ -1,3 +1,4 @@
+import type { TransactionCategory } from './categories';
 import { deleteJson, getJson, postJson, putJson } from './client';
 
 export type BudgetInterval = 'DAILY' | 'WEEKLY' | 'MONTHLY' | 'YEARLY';
@@ -25,6 +26,7 @@ export type Budget = {
   excludedTransactionCount: number;
   accounts: BudgetAccount[];
   isDefault: boolean;
+  categories: TransactionCategory[]; // empty = every category
 };
 
 export type BudgetInput = {
@@ -33,6 +35,7 @@ export type BudgetInput = {
   amount: number;
   currencyCode: string;
   accountIds: string[];
+  categories: TransactionCategory[];
 };
 
 export type BudgetTransaction = {
@@ -45,6 +48,8 @@ export type BudgetTransaction = {
   currencyCode: string | null;
   excluded: boolean;
   treatment: 'COUNTED' | 'HIDDEN' | 'MONEY_IN' | 'OTHER_CURRENCY' | 'ZERO_AMOUNT';
+  category: TransactionCategory;
+  categoryOverridden: boolean;
 };
 
 export type BudgetDetail = { budget: Budget; transactions: BudgetTransaction[] };

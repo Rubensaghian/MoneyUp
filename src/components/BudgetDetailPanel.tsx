@@ -18,6 +18,9 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { getBudget, intervalLabels, setTransactionExcluded } from '../api/budgets';
 import type { Budget, BudgetDetail, BudgetTransaction } from '../api/budgets';
+import { categories, categoryLabels } from '../api/categories';
+import type { TransactionCategory } from '../api/categories';
+import { setTransactionCategory } from '../api/transactions';
 import { formatDate, formatMoney } from '../utils/format';
 
 type Props = {
@@ -62,6 +65,25 @@ export default function BudgetDetailPanel({ budget, onSummaryChange, onBusyChang
       onSummaryChange(updated.budget);
     } catch (error) {
       setError(error instanceof Error ? error.message : 'Could not change this transaction.');
+    } finally {
+      setSavingId(null);
+      onBusyChange(false);
+    }
+  }
+
+  async function changeCategory(transaction: BudgetTransaction, category: TransactionCategory | null) {
+    if (savingId !== null) return;
+    setSavingId(transaction.id);
+    onBusyChange(true);
+    setError('');
+    try {
+      await setTransactionCategory(transaction.id, category);
+      // The budget's spent total can change with a category, so reload it.
+      const updated = await getBudget(budget.id);
+      setDetail(updated);
+      onSummaryChange(updated.budget);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Could not change this category.');
     } finally {
       setSavingId(null);
       onBusyChange(false);
@@ -135,9 +157,9 @@ export default function BudgetDetailPanel({ budget, onSummaryChange, onBusyChang
           ) : detail && (
             <>
               <TableContainer role="region" aria-label="Budget transactions table" tabIndex={0}>
-                <Table aria-label="Posted transactions in this budget" sx={{ minWidth: 720 }}>
+                <Table aria-label="Posted transactions in this budget" sx={{ minWidth: 880 }}>
                   <TableHead><TableRow>
-                    <TableCell sortDirection="desc">Date</TableCell><TableCell>Merchant</TableCell><TableCell>Account</TableCell>
+                    <TableCell sortDirection="desc">Date</TableCell><TableCell>Merchant</TableCell><TableCell>Account</TableCell><TableCell>Category</TableCell>
                     <TableCell>Budget treatment</TableCell><TableCell align="right">Amount</TableCell><TableCell align="right">Action</TableCell>
                   </TableRow></TableHead>
                   <TableBody>
@@ -148,6 +170,18 @@ export default function BudgetDetailPanel({ budget, onSummaryChange, onBusyChang
                           {transaction.merchantName?.trim() || 'Bank transaction'}
                         </TableCell>
                         <TableCell>{transaction.accountName}</TableCell>
+                        <TableCell>
+                          <TextField select size="small" variant="standard" value={transaction.category}
+                            disabled={savingId !== null} sx={{ minWidth: 140 }}
+                            aria-label={`Category for ${transaction.merchantName?.trim() || 'bank transaction'} on ${formatDate(transaction.date)}`}
+                            onChange={event => void changeCategory(transaction, event.target.value as TransactionCategory)}>
+                            {categories.map(category => <MenuItem key={category} value={category}>{categoryLabels[category]}</MenuItem>)}
+                          </TextField>
+                          {transaction.categoryOverridden && (
+                            <Button size="small" color="inherit" disabled={savingId !== null} sx={{ display: 'block', p: 0, minWidth: 0 }}
+                              onClick={() => void changeCategory(transaction, null)}>Reset to bank's</Button>
+                          )}
+                        </TableCell>
                         <TableCell><Chip size="small" variant="outlined" label={treatments[transaction.treatment]}
                           color={transaction.treatment === 'COUNTED' ? 'success' : 'default'} /></TableCell>
                         <TableCell align="right" sx={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
