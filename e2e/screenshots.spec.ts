@@ -24,3 +24,18 @@ for (const [size, viewport] of Object.entries(sizes)) {
     })
   }
 }
+
+// The cash flow month detail only appears after clicking a month.
+for (const [size, viewport] of Object.entries(sizes)) {
+  test(`screenshot /cashflow month detail ${size}`, async ({ page, api, signedIn }, testInfo) => {
+    void signedIn
+    Object.assign(api, sampleApi)
+    await page.clock.setFixedTime(new Date('2026-12-07T12:00:00Z'))
+    await page.setViewportSize(viewport)
+    await page.goto('/cashflow')
+    await page.getByRole('button', { name: /See transactions for December 2026/ }).click()
+    await expect(page.getByText('City Power')).toBeVisible()
+    await expect(page.getByText(/could not|try again|no mock/i)).toHaveCount(0)
+    await testInfo.attach(`/cashflow month detail ${size}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+  })
+}

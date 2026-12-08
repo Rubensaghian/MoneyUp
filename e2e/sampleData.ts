@@ -24,6 +24,16 @@ export const sampleApi: Record<string, unknown> = {
     months: [['2026-10', 3000, 2400], ['2026-11', 3100, 2750], ['2026-12', 2100, 920]].map(([month, moneyIn, moneyOut]) => ({ month, moneyIn, moneyOut })),
     spendingByCategory: [{ category: 'FOOD_AND_DRINK', amount: 540 }, { category: 'TRANSPORTATION', amount: 210 }],
   }],
+  // Matches the 2026-12 row above: in 2100, out 920.
+  '/api/cashflow/2026-12': {
+    month: '2026-12', currencyCode: 'USD',
+    moneyIn: [{ id: 'm1', accountName: 'Everyday Checking', merchantName: 'Payroll', date: '2026-12-01', amount: 2100, category: 'INCOME' }],
+    moneyOut: [
+      { id: 'o1', accountName: 'Everyday Checking', merchantName: 'Trader Joe\'s', date: '2026-12-03', amount: 540, category: 'FOOD_AND_DRINK' },
+      { id: 'o2', accountName: 'Everyday Checking', merchantName: 'Shell', date: '2026-12-02', amount: 210, category: 'TRANSPORTATION' },
+      { id: 'o3', accountName: 'Everyday Checking', merchantName: 'City Power', date: '2026-12-05', amount: 170, category: 'RENT_AND_UTILITIES' },
+    ],
+  },
   '/api/profile': { username: 'tester', email: 'tester@example.com', hasPicture: false },
   '/api/profile/mfa': { enabled: false },
   '/api/settings/notifications': { notificationsEnabled: true, notificationFrequency: 'ONCE', alertThresholdPercent: 80 },

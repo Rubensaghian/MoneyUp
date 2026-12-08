@@ -7,7 +7,7 @@ import { Heading } from '@astryxdesign/core/Heading';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Selector } from '@astryxdesign/core/Selector';
 import { Skeleton } from '@astryxdesign/core/Skeleton';
-import { Table } from '@astryxdesign/core/Table';
+import { Table, proportional } from '@astryxdesign/core/Table';
 import { Text } from '@astryxdesign/core/Text';
 import { VStack } from '@astryxdesign/core/VStack';
 import Page from '../components/Page';
@@ -73,8 +73,14 @@ function CashFlowView({ flow, currencies, onCurrency }: { flow: CashFlow; curren
 
     const columns = [
         { key: 'month', header: 'Month', renderCell: (m: typeof rows[number]) =>
-            <Button variant="ghost" size="sm" label={`${monthLabel(m.month)}${m === current ? ' (so far)' : ''}`}
-                aria-label={`See transactions for ${monthLabel(m.month, 'long')}`} onClick={() => setOpenMonth(m.month)} /> },
+            <VStack gap={0} align="start">
+                {/* A plain button: the design-system Button truncates the label in this narrow column. */}
+                <button type="button" onClick={() => setOpenMonth(m.month)} aria-label={`See transactions for ${monthLabel(m.month, 'long')}`}
+                    style={{ all: 'unset', cursor: 'pointer', fontWeight: 600, textDecoration: 'underline', textUnderlineOffset: 3 }}>
+                    {monthLabel(m.month)}
+                </button>
+                {m === current && <Text type="supporting" color="secondary">so far</Text>}
+            </VStack> },
         { key: 'in', header: 'Money in', align: 'end' as const, renderCell: (m: typeof rows[number]) => <Text hasTabularNumbers>{money(m.moneyIn)}</Text> },
         { key: 'out', header: 'Money out', align: 'end' as const, renderCell: (m: typeof rows[number]) => <Text hasTabularNumbers>{money(m.moneyOut)}</Text> },
         { key: 'net', header: 'Net', align: 'end' as const, renderCell: (m: typeof rows[number]) =>
@@ -155,9 +161,10 @@ function MonthDetail({ month, currency, money, onClose }: { month: string; curre
     const columns = [
         { key: 'date', header: 'Date', renderCell: (t: CashFlowItem) => <Text>{formatDate(t.date)}</Text> },
         { key: 'merchant', header: 'Merchant', renderCell: (t: CashFlowItem) =>
-            <VStack gap={0}><Text>{t.merchantName ?? 'Bank transaction'}</Text><Text type="supporting" color="secondary">{t.accountName}</Text></VStack> },
-        { key: 'category', header: 'Category', renderCell: (t: CashFlowItem) => <Text>{categoryLabels[t.category]}</Text> },
-        { key: 'amount', header: 'Amount', align: 'end' as const, renderCell: (t: CashFlowItem) => <Text hasTabularNumbers>{formatMoney(t.amount, currency)}</Text> },
+            <VStack gap={0}><Text>{t.merchantName ?? 'Bank transaction'}</Text>
+                <Text type="supporting" color="secondary">{categoryLabels[t.category]} · {t.accountName}</Text></VStack> },
+        { key: 'amount', header: 'Amount', align: 'end' as const, width: proportional(1, { minWidth: 90 }), renderCell: (t: CashFlowItem) =>
+            <Text hasTabularNumbers>{formatMoney(t.amount, currency)}</Text> },
     ];
     const section = (title: string, items: CashFlowItem[]) => (
         <VStack gap={1}>
