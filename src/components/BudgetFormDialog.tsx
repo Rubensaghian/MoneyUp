@@ -1,19 +1,16 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import Alert from '@mui/material/Alert';
-import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import Checkbox from '@mui/material/Checkbox';
-import Dialog from '@mui/material/Dialog';
-import DialogActions from '@mui/material/DialogActions';
-import DialogContent from '@mui/material/DialogContent';
-import DialogTitle from '@mui/material/DialogTitle';
-import FormControlLabel from '@mui/material/FormControlLabel';
-import FormGroup from '@mui/material/FormGroup';
-import MenuItem from '@mui/material/MenuItem';
-import Stack from '@mui/material/Stack';
-import TextField from '@mui/material/TextField';
-import Typography from '@mui/material/Typography';
+import { Banner } from '@astryxdesign/core/Banner';
+import { Button } from '@astryxdesign/core/Button';
+import { CheckboxInput } from '@astryxdesign/core/CheckboxInput';
+import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
+import { HStack } from '@astryxdesign/core/HStack';
+import { Layout, LayoutContent, LayoutFooter } from '@astryxdesign/core/Layout';
+import { MultiSelector } from '@astryxdesign/core/MultiSelector';
+import { Selector } from '@astryxdesign/core/Selector';
+import { Text } from '@astryxdesign/core/Text';
+import { TextInput } from '@astryxdesign/core/TextInput';
+import { VStack } from '@astryxdesign/core/VStack';
 import type { BankConnection } from '../api/accounts';
 import { categories, categoryLabels } from '../api/categories';
 import type { TransactionCategory } from '../api/categories';
@@ -70,66 +67,55 @@ export default function BudgetFormDialog({ budget, connections, onClose, onSaved
     }
   }
 
+  const close = () => { if (!isSaving) onClose(); };
+
   return (
-    <Dialog open onClose={() => { if (!isSaving) onClose(); }} maxWidth="sm" fullWidth aria-labelledby="budget-form-title">
-      <Box component="form" onSubmit={handleSubmit}>
-        <DialogTitle id="budget-form-title">{budget ? 'Edit budget' : 'Create a budget'}</DialogTitle>
-        <DialogContent dividers>
-          <Stack spacing={3} sx={{ pt: 1 }}>
-            {error && <Alert severity="error">{error}</Alert>}
-            <TextField label="Budget name" value={name} onChange={event => setName(event.target.value)}
-              required fullWidth autoFocus disabled={isSaving} slotProps={{ htmlInput: { maxLength: 120 } }} />
-            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-              <TextField label="Spending limit" type="number" value={amount} required fullWidth disabled={isSaving}
-                onChange={event => setAmount(event.target.value)} slotProps={{ htmlInput: { min: 0.0001, step: 'any' } }} />
-              <TextField label="Currency" value={currency} required disabled={isSaving} sx={{ minWidth: 120 }}
-                onChange={event => { setCurrency(event.target.value.toUpperCase()); setAccountIds([]); }}
-                slotProps={{ htmlInput: { maxLength: 3, pattern: '[A-Z]{3}' } }} />
-            </Stack>
-            <TextField select label="Resets" value={interval} disabled={isSaving}
-              onChange={event => setInterval(event.target.value as BudgetInterval)}>
-              {Object.entries(intervalLabels).map(([value, label]) => <MenuItem key={value} value={value}>{label}</MenuItem>)}
-            </TextField>
-            <TextField select label="Categories" value={selectedCategories} disabled={isSaving}
-              helperText="Count only spending in these categories. Leave empty to count everything."
-              slotProps={{ select: { multiple: true, renderValue: value => (value as TransactionCategory[]).length === 0
-                ? 'All categories' : (value as TransactionCategory[]).map(category => categoryLabels[category]).join(', ') } }}
-              onChange={event => setSelectedCategories(event.target.value as unknown as TransactionCategory[])}>
-              {categories.map(category => (
-                <MenuItem key={category} value={category}>
-                  <Checkbox color="success" checked={selectedCategories.includes(category)} />{categoryLabels[category]}
-                </MenuItem>
-              ))}
-            </TextField>
-            <Box component="fieldset" sx={{ border: 0, p: 0, m: 0, minWidth: 0 }}>
-              <Typography component="legend" variant="subtitle1" sx={{ mb: 0.5 }}>Accounts in this budget</Typography>
-              <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-                Choose one or more accounts in {currency || 'the same currency'}.
-              </Typography>
-              {available.size === 0 && <Alert severity="info">Connect a bank account before creating a budget.</Alert>}
-              <FormGroup>
-                {[...available.values()].map(account => (
-                  <FormControlLabel key={account.id}
-                    disabled={isSaving || account.currencyCode !== currency || (!account.active && !budget?.accounts.some(a => a.id === account.id))}
-                    control={<Checkbox color="success" checked={accountIds.includes(account.id)} onChange={() => toggleAccount(account.id)} />}
-                    label={<Box sx={{ py: 0.5 }}>
-                      <Typography variant="body2">{account.name}{account.mask ? ` •••• ${account.mask}` : ''}</Typography>
-                      <Typography variant="caption" color="text.secondary">
-                        {account.institutionName ?? 'Linked bank'} · {account.currencyCode ?? 'Currency unavailable'}{account.active ? '' : ' · Inactive'}
-                      </Typography>
-                    </Box>} />
-                ))}
-              </FormGroup>
-            </Box>
-          </Stack>
-        </DialogContent>
-        <DialogActions sx={{ px: 3, py: 2 }}>
-          <Button onClick={onClose} disabled={isSaving}>Cancel</Button>
-          <Button type="submit" variant="contained" color="success" loading={isSaving} disabled={available.size === 0}>
-            {budget ? 'Save changes' : 'Create budget'}
-          </Button>
-        </DialogActions>
-      </Box>
+    <Dialog isOpen onOpenChange={open => { if (!open) close(); }} purpose="form" width={520}>
+      <form onSubmit={handleSubmit}>
+        <Layout
+          header={<DialogHeader title={budget ? 'Edit budget' : 'Create a budget'} onOpenChange={open => { if (!open) close(); }} />}
+          content={<LayoutContent>
+            <VStack gap={3}>
+              {error && <Banner status="error" title={error} />}
+              <TextInput label="Budget name" value={name} onChange={setName} isDisabled={isSaving} hasAutoFocus />
+              <HStack gap={2} align="start">
+                <TextInput label="Spending limit" inputMode="decimal" value={amount} onChange={setAmount} isDisabled={isSaving} width="100%" />
+                <TextInput label="Currency" value={currency} isDisabled={isSaving} width={110}
+                  onChange={value => { setCurrency(value.toUpperCase().slice(0, 3)); setAccountIds([]); }} />
+              </HStack>
+              <Selector label="Resets" value={interval} isDisabled={isSaving}
+                options={Object.entries(intervalLabels).map(([value, label]) => ({ value, label }))}
+                onChange={value => value && setInterval(value as BudgetInterval)} />
+              <MultiSelector label="Categories" value={selectedCategories} isDisabled={isSaving}
+                placeholder="All categories" triggerDisplay="labels" formatValue={items => items.map(item => item.label).join(', ')}
+                description="Count only spending in these categories. Leave empty to count everything."
+                options={categories.map(value => ({ value, label: categoryLabels[value] }))}
+                onChange={value => setSelectedCategories(value as TransactionCategory[])} />
+              <fieldset style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
+                <VStack gap={1.5}>
+                  <VStack gap={0.5}>
+                    <Text as="label" weight="semibold">Accounts in this budget</Text>
+                    <Text type="supporting" color="secondary">Choose one or more accounts in {currency || 'the same currency'}.</Text>
+                  </VStack>
+                  {available.size === 0 && <Banner status="info" title="Connect a bank account before creating a budget." />}
+                  {[...available.values()].map(account => (
+                    <CheckboxInput key={account.id} label={`${account.name}${account.mask ? ` •••• ${account.mask}` : ''}`}
+                      description={`${account.institutionName ?? 'Linked bank'} · ${account.currencyCode ?? 'Currency unavailable'}${account.active ? '' : ' · Inactive'}`}
+                      value={accountIds.includes(account.id)} onChange={() => toggleAccount(account.id)}
+                      isDisabled={isSaving || account.currencyCode !== currency || (!account.active && !budget?.accounts.some(a => a.id === account.id))} />
+                  ))}
+                </VStack>
+              </fieldset>
+            </VStack>
+          </LayoutContent>}
+          footer={<LayoutFooter hasDivider>
+            <HStack gap={1} justify="end">
+              <Button label="Cancel" variant="ghost" onClick={onClose} isDisabled={isSaving} />
+              <Button label={budget ? 'Save changes' : 'Create budget'} type="submit" variant="primary"
+                isLoading={isSaving} isDisabled={available.size === 0} />
+            </HStack>
+          </LayoutFooter>} />
+      </form>
     </Dialog>
   );
 }
