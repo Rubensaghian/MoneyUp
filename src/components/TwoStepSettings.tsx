@@ -1,21 +1,25 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import Alert from '@mui/material/Alert';
-import Button from '@mui/material/Button';
-import Paper from '@mui/material/Paper';
-import Stack from '@mui/material/Stack';
-import TextField from '@mui/material/TextField';
-import Typography from '@mui/material/Typography';
+import { Badge } from '@astryxdesign/core/Badge';
+import { Banner } from '@astryxdesign/core/Banner';
+import { Button } from '@astryxdesign/core/Button';
+import { Card } from '@astryxdesign/core/Card';
+import { Heading } from '@astryxdesign/core/Heading';
+import { HStack } from '@astryxdesign/core/HStack';
+import { Text } from '@astryxdesign/core/Text';
+import { TextInput } from '@astryxdesign/core/TextInput';
+import { useToast } from '@astryxdesign/core/Toast';
+import { VStack } from '@astryxdesign/core/VStack';
 import { disableMfa, enableMfa, getMfaStatus, setupMfa } from '../api/mfa';
 import type { MfaStatus } from '../api/mfa';
 
 export default function TwoStepSettings() {
+  const toast = useToast();
   const [status, setStatus] = useState<MfaStatus | null>(null);
   const [sentTo, setSentTo] = useState('');
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -30,7 +34,6 @@ export default function TwoStepSettings() {
     if (busy) return;
     setBusy(true);
     setError('');
-    setNotice('');
     try {
       await action();
     } catch (e) {
@@ -55,7 +58,7 @@ export default function TwoStepSettings() {
       setStatus({ enabled: true });
       setSentTo('');
       setCode('');
-      setNotice('Two-step verification is on. Your other sessions were logged out.');
+      toast({ body: 'Two-step verification is on. Your other sessions were logged out.' });
     });
   };
 
@@ -65,46 +68,46 @@ export default function TwoStepSettings() {
       await disableMfa(password);
       setStatus({ enabled: false });
       setPassword('');
-      setNotice('Two-step verification is off.');
+      toast({ body: 'Two-step verification is off.' });
     });
   };
 
   const passwordField = (
-    <TextField label="Password" type="password" autoComplete="current-password" value={password} required
-      onChange={event => setPassword(event.target.value)} />
+    <TextInput label="Password" type="password" autoComplete="current-password" value={password} onChange={setPassword} />
   );
 
   return (
-    <Paper variant="outlined" component="section" aria-labelledby="two-step-title" sx={{ p: 3, borderRadius: 3 }}>
-      <Stack spacing={2}>
-        <Typography id="two-step-title" component="h2" variant="h6">Two-step verification</Typography>
-        <Typography color="text.secondary">
-          Email me a code when I log in. Required before you can connect a bank.
-        </Typography>
-        {error && <Alert severity="error">{error}</Alert>}
-        {notice && <Alert severity="success">{notice}</Alert>}
+    <Card padding={4}>
+      <section aria-labelledby="two-step-title">
+        <VStack gap={2}>
+          <HStack gap={1.5} align="center">
+            <Heading level={2} id="two-step-title">Two-step verification</Heading>
+            {status && <Badge variant={status.enabled ? 'success' : 'neutral'} label={status.enabled ? 'On' : 'Off'} />}
+          </HStack>
+          <Text color="secondary">Email me a code when I log in. Required before you can connect a bank.</Text>
+          {error && <Banner status="error" title={error} />}
 
-        {status && !status.enabled && !sentTo && <Stack component="form" onSubmit={start} spacing={2}>
-          {passwordField}
-          <Button type="submit" variant="contained" color="success" disabled={busy || !password}>Email me a code</Button>
-        </Stack>}
+          {status && !status.enabled && !sentTo && <form onSubmit={start}><VStack gap={2}>
+            {passwordField}
+            <div><Button label="Email me a code" type="submit" variant="primary" isLoading={busy} isDisabled={!password} /></div>
+          </VStack></form>}
 
-        {sentTo && <Stack component="form" onSubmit={confirm} spacing={2}>
-          <Typography sx={{ overflowWrap: 'anywhere' }}>
-            We emailed a 6-digit code to {sentTo}. It expires in 10 minutes; check spam if you don&apos;t see it.
-          </Typography>
-          <TextField label="Code" autoComplete="one-time-code" value={code} required autoFocus
-            slotProps={{ htmlInput: { inputMode: 'numeric', maxLength: 7 } }} onChange={event => setCode(event.target.value)} />
-          <Button type="submit" variant="contained" color="success" disabled={busy || !code}>Turn on</Button>
-          <Button disabled={busy} onClick={() => { setSentTo(''); setCode(''); setError(''); }}>Cancel</Button>
-        </Stack>}
+          {sentTo && <form onSubmit={confirm}><VStack gap={2}>
+            <Text>We emailed a 6-digit code to {sentTo}. It expires in 10 minutes; check spam if you don&apos;t see it.</Text>
+            <TextInput label="Code" autoComplete="one-time-code" inputMode="numeric" value={code} hasAutoFocus onChange={setCode} />
+            <HStack gap={1}>
+              <Button label="Turn on" type="submit" variant="primary" isLoading={busy} isDisabled={!code} />
+              <Button label="Cancel" variant="ghost" isDisabled={busy} onClick={() => { setSentTo(''); setCode(''); setError(''); }} />
+            </HStack>
+          </VStack></form>}
 
-        {status?.enabled && <Stack component="form" onSubmit={turnOff} spacing={2}>
-          <Typography>On. To turn it off, enter your password.</Typography>
-          {passwordField}
-          <Button type="submit" color="error" variant="outlined" disabled={busy || !password}>Turn off</Button>
-        </Stack>}
-      </Stack>
-    </Paper>
+          {status?.enabled && <form onSubmit={turnOff}><VStack gap={2}>
+            <Text>To turn it off, enter your password.</Text>
+            {passwordField}
+            <div><Button label="Turn off" type="submit" variant="destructive" isLoading={busy} isDisabled={!password} /></div>
+          </VStack></form>}
+        </VStack>
+      </section>
+    </Card>
   );
 }
