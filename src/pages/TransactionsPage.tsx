@@ -1,23 +1,19 @@
 import { useEffect, useState } from 'react';
-import Alert from '@mui/material/Alert';
-import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import Chip from '@mui/material/Chip';
-import CircularProgress from '@mui/material/CircularProgress';
-import Container from '@mui/material/Container';
-import MenuItem from '@mui/material/MenuItem';
-import Paper from '@mui/material/Paper';
-import Stack from '@mui/material/Stack';
-import Table from '@mui/material/Table';
-import TableBody from '@mui/material/TableBody';
-import TableCell from '@mui/material/TableCell';
-import TableContainer from '@mui/material/TableContainer';
-import TableHead from '@mui/material/TableHead';
-import TablePagination from '@mui/material/TablePagination';
-import TableRow from '@mui/material/TableRow';
-import TextField from '@mui/material/TextField';
-import Typography from '@mui/material/Typography';
-import { Link as RouterLink } from 'react-router-dom';
+import { Badge } from '@astryxdesign/core/Badge';
+import { Banner } from '@astryxdesign/core/Banner';
+import { Button } from '@astryxdesign/core/Button';
+import { Card } from '@astryxdesign/core/Card';
+import { EmptyState } from '@astryxdesign/core/EmptyState';
+import { HStack } from '@astryxdesign/core/HStack';
+import { Pagination } from '@astryxdesign/core/Pagination';
+import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
+import { Selector } from '@astryxdesign/core/Selector';
+import { Skeleton } from '@astryxdesign/core/Skeleton';
+import { Table } from '@astryxdesign/core/Table';
+import { Text } from '@astryxdesign/core/Text';
+import { TextInput } from '@astryxdesign/core/TextInput';
+import { VStack } from '@astryxdesign/core/VStack';
+import Page from '../components/Page';
 import AutoRefreshPrompt from '../components/AutoRefreshPrompt';
 import { categories, categoryLabels } from '../api/categories';
 import type { TransactionCategory } from '../api/categories';
@@ -129,169 +125,95 @@ export default function TransactionsPage() {
         setPage(1);
     }
 
-    return (
-        <Container component="main" id="TransactionsPage" maxWidth="lg" sx={{ my: { xs: 4, sm: 6 }, pb: 5 }}>
-            <Stack component="header" direction={{ xs: 'column', sm: 'row' }} spacing={2}
-                sx={{ mb: 3, alignItems: { xs: 'flex-start', sm: 'center' }, justifyContent: 'space-between' }}>
-                <Box>
-                    <Typography component="h1" variant="h4" sx={{ mb: 0.5, fontWeight: 600 }}>Transactions</Typography>
-                    <Typography color="text.secondary">Recent activity across your linked accounts.</Typography>
-                </Box>
-            </Stack>
+    type Row = (typeof transactions)[number];
+    const label = (t: Row) => t.merchantName?.trim() || 'Bank transaction';
+    const columns = [
+        { key: 'date', header: 'Date', renderCell: (t: Row) => <time dateTime={t.date}><Text color="secondary">{formatDate(t.date)}</Text></time> },
+        { key: 'merchant', header: 'Merchant', renderCell: (t: Row) => <Text weight="semibold">{label(t)}</Text> },
+        { key: 'account', header: 'Account', renderCell: (t: Row) => <VStack gap={0}>
+            <Text>{t.accountName}</Text>
+            {t.accountSubtype && <Text type="supporting" color="secondary">{t.accountSubtype.replaceAll('_', ' ')}</Text>}
+        </VStack> },
+        { key: 'category', header: 'Category', renderCell: (t: Row) => <VStack gap={0} align="start">
+            <Selector label={`Category for ${label(t)} on ${formatDate(t.date)}`} isLabelHidden variant="ghost" size="sm"
+                value={t.category} isDisabled={savingId !== null}
+                options={categories.map(value => ({ value, label: categoryLabels[value] }))}
+                onChange={value => value && void changeCategory(t.id, value as TransactionCategory)} />
+            {t.categoryOverridden && <Button size="sm" variant="ghost" label="Reset to bank's" isDisabled={savingId !== null}
+                onClick={() => void changeCategory(t.id, null)} />}
+        </VStack> },
+        { key: 'status', header: 'Status', renderCell: (t: Row) =>
+            <Badge variant={t.pending ? 'warning' : 'success'} label={t.pending ? 'Pending' : 'Posted'} /> },
+        { key: 'amount', header: 'Amount', align: 'end' as const, renderCell: (t: Row) => (
+            // Plaid's positive amounts are outflows; display the direction for people.
+            <VStack gap={0} align="end">
+                <Text weight="semibold" hasTabularNumbers color={t.amount < 0 ? 'accent' : 'primary'}>
+                    {t.amount === 0 ? '' : t.amount < 0 ? '+' : '−'}{formatAmount(t.amount, t.currencyCode)}
+                </Text>
+                {t.amount !== 0 && <Text type="supporting" color="secondary">Money {t.amount < 0 ? 'in' : 'out'}</Text>}
+            </VStack>) },
+    ];
+    const reset = <T,>(set: (value: T) => void) => (value: T) => { set(value); setPage(1); };
 
-            {error && <Alert severity="error" sx={{ mb: 2 }} action={
-                <Button color="inherit" size="small" disabled={isLoading} onClick={reloadTransactions}>Retry</Button>
-            }>{error}</Alert>}
-            {isLoading && (
-                <Stack direction="row" spacing={1.5} role="status" sx={{ mb: 2, alignItems: 'center' }}>
-                    <CircularProgress size={18} color="success" aria-hidden="true" />
-                    <Typography variant="body2" color="text.secondary">Loading your transactions…</Typography>
-                </Stack>
-            )}
+    return (
+        <Page title="Transactions" subtitle="Recent activity across your linked accounts.">
+            {error && <Banner status="error" title={error}
+                endContent={<Button label="Retry" size="sm" isDisabled={isLoading} onClick={reloadTransactions} />} />}
+            {isLoading && accounts === null && <div role="status" aria-label="Loading your transactions"><Skeleton width="100%" height={320} /></div>}
 
             {accounts !== null && (
-                <Paper component="section" variant="outlined" aria-label="Transaction activity" aria-busy={isLoading}
-                    sx={{ borderRadius: 3, overflow: 'hidden' }}>
-                    {transactions.length > 0 && (
-                        <Stack direction={{ xs: 'column', md: 'row' }} spacing={2}
-                            sx={{ p: 3, bgcolor: 'action.hover', borderBottom: 1, borderColor: 'divider' }}>
-                            <TextField id="transaction-search" type="search" label="Search transactions"
-                                placeholder="Search merchant or account" size="small" fullWidth value={search}
-                                onChange={event => { setSearch(event.target.value); setPage(1); }}
-                                sx={{ flex: 1 }} />
-                            <TextField id="transaction-account" select label="Account" size="small" fullWidth
-                                value={accountId} onChange={event => { setAccountId(event.target.value); setPage(1); }}
-                                slotProps={{ inputLabel: { shrink: true }, select: { displayEmpty: true } }}
-                                sx={{ width: { xs: '100%', md: 240 } }}>
-                                <MenuItem value="">All accounts</MenuItem>
-                                {accounts.map(account => (
-                                    <MenuItem key={account.accountId} value={account.accountId}>
-                                        {account.name}{account.subtype ? ` · ${account.subtype}` : ''}
-                                    </MenuItem>
-                                ))}
-                            </TextField>
-                            <TextField id="transaction-category" select label="Category" size="small" fullWidth
-                                value={category} onChange={event => { setCategory(event.target.value); setPage(1); }}
-                                slotProps={{ inputLabel: { shrink: true }, select: { displayEmpty: true } }}
-                                sx={{ width: { xs: '100%', md: 200 } }}>
-                                <MenuItem value="">All categories</MenuItem>
-                                {categories.map(value => <MenuItem key={value} value={value}>{categoryLabels[value]}</MenuItem>)}
-                            </TextField>
-                            <TextField id="transaction-status" select label="Status" size="small" fullWidth
-                                value={status} onChange={event => { setStatus(event.target.value); setPage(1); }}
-                                sx={{ width: { xs: '100%', md: 170 } }}>
-                                <MenuItem value="all">All statuses</MenuItem>
-                                <MenuItem value="posted">Posted</MenuItem>
-                                <MenuItem value="pending">Pending</MenuItem>
-                            </TextField>
-                        </Stack>
-                    )}
+                <Card padding={0}>
+                    <section aria-label="Transaction activity" aria-busy={isLoading}>
+                        <VStack gap={0}>
+                            {transactions.length > 0 && (
+                                <HStack gap={2} padding={3} wrap="wrap" align="end">
+                                    <div style={{ flex: '1 1 260px' }}>
+                                        <TextInput label="Search transactions" isLabelHidden type="search" startIcon="search"
+                                            placeholder="Search merchant or account" hasClear value={search} onChange={reset(setSearch)} />
+                                    </div>
+                                    <Selector label="Account" isLabelHidden width={220} value={accountId} onChange={value => reset(setAccountId)(value ?? '')}
+                                        options={[{ value: '', label: 'All accounts' }, ...accounts.map(account => ({
+                                            value: account.accountId, label: account.name + (account.subtype ? ` · ${account.subtype}` : '') }))]} />
+                                    <Selector label="Category" isLabelHidden width={200} value={category} onChange={value => reset(setCategory)(value ?? '')}
+                                        options={[{ value: '', label: 'All categories' }, ...categories.map(value => ({ value, label: categoryLabels[value] }))]} />
+                                    <SegmentedControl label="Status" value={status} onChange={reset(setStatus)}>
+                                        <SegmentedControlItem value="all" label="All" />
+                                        <SegmentedControlItem value="posted" label="Posted" />
+                                        <SegmentedControlItem value="pending" label="Pending" />
+                                    </SegmentedControl>
+                                </HStack>
+                            )}
 
-                    {transactions.length === 0 ? (
-                        <Stack spacing={2} sx={{ px: 3, py: 8, textAlign: 'center', alignItems: 'center' }}>
-                            <Typography component="h2" variant="h6">
-                                {accounts.length === 0 ? 'Connect your first bank' : 'No transactions yet'}
-                            </Typography>
-                            <Typography color="text.secondary" sx={{ maxWidth: 420 }}>{accounts.length === 0
-                                ? 'Link a bank account to see your transactions here.'
-                                : 'Your accounts are linked. They will appear here once your bank syncs.'}</Typography>
-                            <Button component={RouterLink} to="/accounts" color="success">
-                                {accounts.length === 0 ? 'Connect a bank' : 'View accounts'}
-                            </Button>
-                        </Stack>
-                    ) : filtered.length === 0 ? (
-                        <Stack spacing={2} sx={{ px: 3, py: 8, textAlign: 'center', alignItems: 'center' }}>
-                            <Typography component="h2" variant="h6">No matching transactions</Typography>
-                            <Typography color="text.secondary">Try another search or change your filters.</Typography>
-                            <Button color="success" onClick={clearFilters}>Clear filters</Button>
-                        </Stack>
-                    ) : (
-                        <>
-                            <Stack direction="row" spacing={2}
-                                sx={{ px: 3, py: 2, alignItems: 'center', justifyContent: 'space-between' }}>
-                                <Typography variant="body2" color="text.secondary">
-                                    {filtered.length.toLocaleString()} {filtered.length === 1 ? 'transaction' : 'transactions'}
-                                    {hasFilters ? ` of ${transactions.length.toLocaleString()} total` : ''}
-                                </Typography>
-                                {hasFilters && <Button size="small" color="success" onClick={clearFilters}>Clear filters</Button>}
-                            </Stack>
-                            <TableContainer role="region" aria-label="Transactions table" tabIndex={0}>
-                                <Table aria-label="Transactions, newest first" sx={{ minWidth: 860 }}>
-                                    <TableHead>
-                                        <TableRow sx={{ bgcolor: 'action.hover' }}>
-                                            <TableCell sortDirection="desc">Date</TableCell>
-                                            <TableCell>Merchant</TableCell>
-                                            <TableCell>Account</TableCell>
-                                            <TableCell>Category</TableCell>
-                                            <TableCell>Status</TableCell>
-                                            <TableCell align="right">Amount</TableCell>
-                                        </TableRow>
-                                    </TableHead>
-                                    <TableBody>
-                                        {visibleTransactions.map(transaction => (
-                                            <TableRow key={transaction.id} hover>
-                                                <TableCell sx={{ whiteSpace: 'nowrap', color: 'text.secondary' }}>
-                                                    <time dateTime={transaction.date}>{formatDate(transaction.date)}</time>
-                                                </TableCell>
-                                                <TableCell component="th" scope="row"
-                                                    sx={{ maxWidth: 290, overflowWrap: 'anywhere', fontWeight: 600 }}>
-                                                    {transaction.merchantName?.trim() || 'Bank transaction'}
-                                                </TableCell>
-                                                <TableCell>
-                                                    {transaction.accountName}
-                                                    {transaction.accountSubtype && (
-                                                        <Typography variant="caption" color="text.secondary"
-                                                            sx={{ display: 'block', textTransform: 'capitalize' }}>
-                                                            {transaction.accountSubtype.replaceAll('_', ' ')}
-                                                        </Typography>
-                                                    )}
-                                                </TableCell>
-                                                <TableCell>
-                                                    <TextField select size="small" variant="standard" value={transaction.category}
-                                                        disabled={savingId !== null} sx={{ minWidth: 150 }}
-                                                        aria-label={`Category for ${transaction.merchantName?.trim() || 'bank transaction'} on ${formatDate(transaction.date)}`}
-                                                        onChange={event => void changeCategory(transaction.id, event.target.value as TransactionCategory)}>
-                                                        {categories.map(value => <MenuItem key={value} value={value}>{categoryLabels[value]}</MenuItem>)}
-                                                    </TextField>
-                                                    {transaction.categoryOverridden && (
-                                                        <Button size="small" color="inherit" disabled={savingId !== null}
-                                                            sx={{ display: 'block', p: 0, minWidth: 0 }}
-                                                            onClick={() => void changeCategory(transaction.id, null)}>Reset to bank's</Button>
-                                                    )}
-                                                </TableCell>
-                                                <TableCell>
-                                                    <Chip size="small" variant="outlined"
-                                                        color={transaction.pending ? 'warning' : 'success'}
-                                                        label={transaction.pending ? 'Pending' : 'Posted'} />
-                                                </TableCell>
-                                                <TableCell align="right" sx={{
-                                                    whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums',
-                                                    color: transaction.amount < 0 ? 'success.main' : 'text.primary',
-                                                }}>
-                                                    {/* Plaid's positive amounts are outflows; display the direction for people. */}
-                                                    <Typography component="span" variant="body2" sx={{ fontWeight: 600 }}>
-                                                        {transaction.amount === 0 ? '' : transaction.amount < 0 ? '+' : '−'}{formatAmount(transaction.amount, transaction.currencyCode)}
-                                                    </Typography>
-                                                    {transaction.amount !== 0 && (
-                                                        <Typography variant="caption" sx={{ display: 'block' }}
-                                                            color={transaction.amount < 0 ? 'success.main' : 'text.secondary'}>
-                                                            Money {transaction.amount < 0 ? 'in' : 'out'}
-                                                        </Typography>
-                                                    )}
-                                                </TableCell>
-                                            </TableRow>
-                                        ))}
-                                    </TableBody>
-                                </Table>
-                            </TableContainer>
-                            <TablePagination component="div" count={filtered.length} rowsPerPage={PAGE_SIZE}
-                                rowsPerPageOptions={[PAGE_SIZE]} page={currentPage - 1}
-                                onPageChange={(_, nextPage) => setPage(nextPage + 1)} />
-                        </>
-                    )}
-                </Paper>
+                            {transactions.length === 0 ? (
+                                <EmptyState headingLevel={2} title={accounts.length === 0 ? 'Connect your first bank' : 'No transactions yet'}
+                                    description={accounts.length === 0
+                                        ? 'Link a bank account to see your transactions here.'
+                                        : 'Your accounts are linked. They will appear here once your bank syncs.'}
+                                    actions={<Button label={accounts.length === 0 ? 'Connect a bank' : 'View accounts'} variant="primary" href="/accounts" />} />
+                            ) : filtered.length === 0 ? (
+                                <EmptyState headingLevel={2} title="No matching transactions" description="Try another search or change your filters."
+                                    actions={<Button label="Clear filters" onClick={clearFilters} />} />
+                            ) : (
+                                <>
+                                    <HStack gap={2} paddingInline={3} paddingBlock={1} align="center" justify="between">
+                                        <Text type="supporting" color="secondary">
+                                            {filtered.length.toLocaleString()} {filtered.length === 1 ? 'transaction' : 'transactions'}
+                                            {hasFilters ? ` of ${transactions.length.toLocaleString()} total` : ''}
+                                        </Text>
+                                        {hasFilters && <Button size="sm" variant="ghost" label="Clear filters" onClick={clearFilters} />}
+                                    </HStack>
+                                    <Table data={visibleTransactions as unknown as Record<string, unknown>[]} idKey="id" hasHover
+                                        columns={columns as never} />
+                                    {filtered.length > PAGE_SIZE && <HStack padding={2} justify="center">
+                                        <Pagination page={currentPage} onChange={setPage} totalItems={filtered.length} pageSize={PAGE_SIZE} />
+                                    </HStack>}
+                                </>
+                            )}
+                        </VStack>
+                    </section>
+                </Card>
             )}
             <AutoRefreshPrompt onRefresh={reloadTransactions} />
-        </Container>
+        </Page>
     );
 }
