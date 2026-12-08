@@ -9,7 +9,7 @@ import Divider from '@mui/material/Divider';
 import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import type { BankConnection } from '../api/accounts';
+import type { BankAccount, BankConnection } from '../api/accounts';
 import { formatMoney } from '../utils/format';
 
 type Props = {
@@ -17,9 +17,14 @@ type Props = {
   number: number;
   onReconnect: (connectionId: string) => void;
   reconnectDisabled: boolean;
+  onRemoveConnection: (connection: BankConnection) => void;
+  onEditAccount: (account: BankAccount) => void;
+  onRemoveAccount: (account: BankAccount) => void;
 };
 
-export default function BankConnectionCard({ connection, number, onReconnect, reconnectDisabled }: Props) {
+export default function BankConnectionCard({ connection, number, onReconnect, reconnectDisabled,
+  onRemoveConnection, onEditAccount, onRemoveAccount }: Props) {
+  const manual = connection.manual === true;
   const { errorCode, transactionsSyncedAt } = connection;
   // Only warn about what the user can fix by logging in again; other failures are logged on the server.
   const problem = errorCode === 'ITEM_LOGIN_REQUIRED' ? 'Log in to this bank again to keep it updating.'
@@ -39,13 +44,13 @@ export default function BankConnectionCard({ connection, number, onReconnect, re
           <Stack direction="row" spacing={2} sx={{ alignItems: 'center', minWidth: 0, flex: 1 }}>
             <Avatar variant="rounded" sx={{ bgcolor: 'success.main', width: 48, height: 48 }}>{initials}</Avatar>
             <Box sx={{ minWidth: 0 }}>
-              {institutionName && <Typography variant="overline" color="text.secondary">Bank connection {number}</Typography>}
+              {institutionName && !manual && <Typography variant="overline" color="text.secondary">Bank connection {number}</Typography>}
               <Typography component="h2" variant="h6" id={headingId} sx={{ overflowWrap: 'anywhere' }}>{heading}</Typography>
-              <Typography variant="caption" color="text.secondary">
+              {!manual && <Typography variant="caption" color="text.secondary">
                 {connection.accountsLastFetchedAt
                   ? `Details retrieved ${new Date(connection.accountsLastFetchedAt).toLocaleString()}`
                   : 'Account details have not been retrieved yet'}
-              </Typography>
+              </Typography>}
               {transactionsSyncedAt && (
                 <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
                   Transactions synced {new Date(transactionsSyncedAt).toLocaleString()}
@@ -53,7 +58,11 @@ export default function BankConnectionCard({ connection, number, onReconnect, re
               )}
             </Box>
           </Stack>
-          <Chip label={`${connection.accounts.length} ${connection.accounts.length === 1 ? 'account' : 'accounts'}`} size="small" variant="outlined" />
+          <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+            <Chip label={`${connection.accounts.length} ${connection.accounts.length === 1 ? 'account' : 'accounts'}`} size="small" variant="outlined" />
+            {!manual && <Button size="small" color="error" onClick={() => onRemoveConnection(connection)}
+              disabled={reconnectDisabled} aria-label={`Remove ${heading}`}>Remove</Button>}
+          </Stack>
         </Stack>
         {problem && (
           <Alert severity="warning" sx={{ mt: 2 }} action={
@@ -107,6 +116,12 @@ export default function BankConnectionCard({ connection, number, onReconnect, re
                       </Typography>
                     )}
                   </Box>
+                  {manual && (
+                    <Stack direction="row" spacing={1}>
+                      <Button size="small" onClick={() => onEditAccount(account)} aria-label={`Edit ${account.name}`}>Edit</Button>
+                      <Button size="small" color="error" onClick={() => onRemoveAccount(account)} aria-label={`Remove ${account.name}`}>Remove</Button>
+                    </Stack>
+                  )}
                 </Stack>
               </Paper>
             ))}

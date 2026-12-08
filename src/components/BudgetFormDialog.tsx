@@ -40,7 +40,8 @@ export default function BudgetFormDialog({ budget, connections, onClose, onSaved
   const available = new Map<string, BudgetAccount>();
   // Keep already-selected inactive accounts visible when editing an existing budget.
   budget?.accounts.forEach(account => available.set(account.id, account));
-  connections.forEach(connection => connection.accounts.forEach(account => available.set(account.id, {
+  // Manual accounts have no transactions to budget against.
+  connections.filter(connection => !connection.manual).forEach(connection => connection.accounts.forEach(account => available.set(account.id, {
     id: account.id, name: account.name, mask: account.mask, currencyCode: account.currencyCode,
     institutionName: connection.institutionName, active: true,
   })));
