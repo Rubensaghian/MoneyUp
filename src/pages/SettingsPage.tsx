@@ -1,21 +1,22 @@
 import { useEffect, useState } from 'react';
-import Alert from '@mui/material/Alert';
-import Button from '@mui/material/Button';
-import Container from '@mui/material/Container';
-import FormControlLabel from '@mui/material/FormControlLabel';
-import MenuItem from '@mui/material/MenuItem';
-import Paper from '@mui/material/Paper';
-import Stack from '@mui/material/Stack';
-import Switch from '@mui/material/Switch';
-import TextField from '@mui/material/TextField';
-import Typography from '@mui/material/Typography';
+import { Banner } from '@astryxdesign/core/Banner';
+import { Button } from '@astryxdesign/core/Button';
+import { Card } from '@astryxdesign/core/Card';
+import { Heading } from '@astryxdesign/core/Heading';
+import { Selector } from '@astryxdesign/core/Selector';
+import { Skeleton } from '@astryxdesign/core/Skeleton';
+import { Switch } from '@astryxdesign/core/Switch';
+import { TextInput } from '@astryxdesign/core/TextInput';
+import { useToast } from '@astryxdesign/core/Toast';
+import { VStack } from '@astryxdesign/core/VStack';
+import Page from '../components/Page';
 import { frequencyLabels, getNotificationSettings, updateNotificationSettings } from '../api/settings';
 import type { NotificationFrequency, NotificationSettings } from '../api/settings';
 
 export default function SettingsPage() {
+    const toast = useToast();
     const [settings, setSettings] = useState<NotificationSettings | null>(null);
     const [error, setError] = useState('');
-    const [saved, setSaved] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
 
     useEffect(() => {
@@ -31,11 +32,10 @@ export default function SettingsPage() {
     async function handleSave() {
         if (!settings) return;
         setError('');
-        setSaved(false);
         setIsSaving(true);
         try {
             setSettings(await updateNotificationSettings(settings));
-            setSaved(true);
+            toast({ body: 'Settings saved' });
         } catch (e) {
             setError(e instanceof Error ? e.message : 'Could not save your settings.');
         } finally {
@@ -47,32 +47,27 @@ export default function SettingsPage() {
         && settings.alertThresholdPercent >= 1 && settings.alertThresholdPercent <= 100;
 
     return (
-        <Container maxWidth="sm" sx={{ py: 4 }}>
-            <Paper variant="outlined" sx={{ p: 3 }}>
-                <Stack spacing={2.5}>
-                    <Typography component="h1" variant="h5" sx={{ fontWeight: 700 }}>Budget alerts</Typography>
-                    {error && <Alert severity="error">{error}</Alert>}
-                    {saved && <Alert severity="success">Settings saved.</Alert>}
-                    {settings && <>
-                        <FormControlLabel label="Email me about budgets"
-                            control={<Switch checked={settings.notificationsEnabled}
-                                onChange={e => setSettings({ ...settings, notificationsEnabled: e.target.checked })} />} />
-                        <TextField label="Alert at (% of budget)" type="number" value={settings.alertThresholdPercent}
-                            slotProps={{ htmlInput: { min: 1, max: 100 } }}
-                            error={!thresholdValid} helperText={thresholdValid ? ' ' : 'Enter a whole number from 1 to 100.'}
-                            onChange={e => setSettings({ ...settings, alertThresholdPercent: Number(e.target.value) })} />
-                        <TextField select label="After going over budget" value={settings.notificationFrequency}
-                            onChange={e => setSettings({ ...settings, notificationFrequency: e.target.value as NotificationFrequency })}>
-                            {Object.entries(frequencyLabels).map(([value, label]) =>
-                                <MenuItem key={value} value={value}>{label}</MenuItem>)}
-                        </TextField>
-                        <Button variant="contained" color="success" disabled={isSaving || !thresholdValid} onClick={handleSave}
-                            sx={{ alignSelf: 'flex-start', textTransform: 'none' }}>
-                            {isSaving ? 'Saving…' : 'Save'}
-                        </Button>
-                    </>}
-                </Stack>
-            </Paper>
-        </Container>
+        <Page title="Settings" subtitle="Choose when MoneyUp emails you about your budgets." width={640}>
+            {error && <Banner status="error" title={error} />}
+            <Card padding={4}>
+                <VStack gap={3}>
+                    <Heading level={2}>Budget alerts</Heading>
+                    {settings ? <>
+                        <Switch label="Email me about budgets" value={settings.notificationsEnabled}
+                            onChange={value => setSettings({ ...settings, notificationsEnabled: value })} />
+                        <TextInput label="Alert at (% of budget)" inputMode="numeric" width={240}
+                            value={String(settings.alertThresholdPercent)} isDisabled={!settings.notificationsEnabled}
+                            description="We email you when spending reaches this share of a budget."
+                            status={thresholdValid ? undefined : { type: 'error', message: 'Enter a whole number from 1 to 100.' }}
+                            onChange={value => setSettings({ ...settings, alertThresholdPercent: Number(value) })} />
+                        <Selector label="After going over budget" isDisabled={!settings.notificationsEnabled} width="100%"
+                            value={settings.notificationFrequency}
+                            options={Object.entries(frequencyLabels).map(([value, label]) => ({ value, label }))}
+                            onChange={value => value && setSettings({ ...settings, notificationFrequency: value as NotificationFrequency })} />
+                        <div><Button label="Save" variant="primary" isLoading={isSaving} isDisabled={!thresholdValid} onClick={handleSave} /></div>
+                    </> : !error && <Skeleton width="100%" height={160} />}
+                </VStack>
+            </Card>
+        </Page>
     );
 }
