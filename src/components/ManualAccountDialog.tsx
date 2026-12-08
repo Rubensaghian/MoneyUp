@@ -1,14 +1,13 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import Alert from '@mui/material/Alert';
-import Button from '@mui/material/Button';
-import Dialog from '@mui/material/Dialog';
-import DialogActions from '@mui/material/DialogActions';
-import DialogContent from '@mui/material/DialogContent';
-import DialogTitle from '@mui/material/DialogTitle';
-import MenuItem from '@mui/material/MenuItem';
-import Stack from '@mui/material/Stack';
-import TextField from '@mui/material/TextField';
+import { Banner } from '@astryxdesign/core/Banner';
+import { Button } from '@astryxdesign/core/Button';
+import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
+import { HStack } from '@astryxdesign/core/HStack';
+import { Layout, LayoutContent, LayoutFooter } from '@astryxdesign/core/Layout';
+import { Selector } from '@astryxdesign/core/Selector';
+import { TextInput } from '@astryxdesign/core/TextInput';
+import { VStack } from '@astryxdesign/core/VStack';
 import { saveManualAccount } from '../api/accounts';
 import type { BankAccount, ManualAccountInput } from '../api/accounts';
 
@@ -46,29 +45,27 @@ export default function ManualAccountDialog({ account, onClose, onSaved }: Props
     }
   }
 
+  const close = () => { if (!isSaving) onClose(); };
+  const balanceInvalid = balance === '' || !Number.isFinite(Number(balance)) || Number(balance) < 0;
+
   return (
-    <Dialog open onClose={isSaving ? undefined : onClose} fullWidth maxWidth="xs">
+    <Dialog isOpen purpose="form" onOpenChange={open => { if (!open) close(); }}>
       <form onSubmit={handleSubmit}>
-        <DialogTitle>{account ? 'Edit account' : 'Add manual account'}</DialogTitle>
-        <DialogContent>
-          <Stack spacing={2} sx={{ pt: 1 }}>
-            {error && <Alert severity="error">{error}</Alert>}
-            <TextField label="Account name" value={name} onChange={e => setName(e.target.value)} required autoFocus
-              slotProps={{ htmlInput: { maxLength: 100 } }} />
-            <TextField select label="Type" value={type} onChange={e => setType(e.target.value as ManualAccountInput['type'])}>
-              {types.map(t => <MenuItem key={t.value} value={t.value}>{t.label}</MenuItem>)}
-            </TextField>
-            <TextField label={owed ? 'Amount you owe' : 'Current balance'} type="number" value={balance} required
-              onChange={e => setBalance(e.target.value)} slotProps={{ htmlInput: { min: 0, step: '0.01' } }}
-              helperText={owed ? 'Enter a positive number; it is subtracted from your net worth.' : undefined} />
-            <TextField label="Currency" value={currency} onChange={e => setCurrency(e.target.value)} required
-              slotProps={{ htmlInput: { maxLength: 3, pattern: '[A-Za-z]{3}' } }} />
-          </Stack>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={onClose} disabled={isSaving}>Cancel</Button>
-          <Button type="submit" variant="contained" color="success" loading={isSaving}>Save</Button>
-        </DialogActions>
+        <Layout
+          header={<DialogHeader title={account ? 'Edit account' : 'Add manual account'} onOpenChange={open => { if (!open) close(); }} />}
+          content={<LayoutContent><VStack gap={2}>
+            {error && <Banner status="error" title={error} />}
+            <TextInput label="Account name" value={name} onChange={setName} hasAutoFocus />
+            <Selector label="Type" value={type} options={types} onChange={value => value && setType(value as ManualAccountInput['type'])} />
+            <TextInput label={owed ? 'Amount you owe' : 'Current balance'} inputMode="decimal" value={balance} onChange={setBalance}
+              description={owed ? 'Enter a positive number; it is subtracted from your net worth.' : undefined} />
+            <TextInput label="Currency" value={currency} width={110} onChange={value => setCurrency(value.toUpperCase().slice(0, 3))} />
+          </VStack></LayoutContent>}
+          footer={<LayoutFooter hasDivider><HStack gap={1} justify="end">
+            <Button label="Cancel" variant="ghost" isDisabled={isSaving} onClick={onClose} />
+            <Button label="Save" type="submit" variant="primary" isLoading={isSaving}
+              isDisabled={!name.trim() || balanceInvalid || currency.length !== 3} />
+          </HStack></LayoutFooter>} />
       </form>
     </Dialog>
   );
