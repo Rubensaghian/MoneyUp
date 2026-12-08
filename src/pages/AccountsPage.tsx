@@ -12,10 +12,18 @@ import { Link as RouterLink } from 'react-router-dom';
 import { usePlaidLink } from 'react-plaid-link';
 import type { PlaidLinkOnExit } from 'react-plaid-link';
 import { ApiError, postJson } from '../api/client';
-import { getAccounts } from '../api/accounts';
-import type { BankConnection, ConnectionSetupResponse } from '../api/accounts';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import DialogContentText from '@mui/material/DialogContentText';
+import DialogTitle from '@mui/material/DialogTitle';
+import { deleteManualAccount, getAccounts, removeConnection } from '../api/accounts';
+import type { BankAccount, BankConnection, ConnectionSetupResponse } from '../api/accounts';
 import AutoRefreshPrompt from '../components/AutoRefreshPrompt';
 import BankConnectionCard from '../components/BankConnectionCard';
+import ManualAccountDialog from '../components/ManualAccountDialog';
+
+type Removal = { name: string; warning: string; run: () => Promise<void> };
 
 export default function AccountsPage() {
     const [linkToken, setLinkToken] = useState<string | null>(null);
@@ -26,6 +34,10 @@ export default function AccountsPage() {
     const [isLoading, setIsLoading] = useState(true);
     const [isSaving, setIsSaving] = useState(false);
     const [notice, setNotice] = useState<{ severity: 'success' | 'warning'; message: string } | null>(null);
+    // undefined: closed, null: adding, an account: editing.
+    const [editing, setEditing] = useState<BankAccount | null | undefined>(undefined);
+    const [removal, setRemoval] = useState<Removal | null>(null);
+    const [isRemoving, setIsRemoving] = useState(false);
     const openedToken = useRef<string | null>(null);
     // Set while Link is reopening an existing bank ("update mode"), null while adding one.
     const reconnectId = useRef<string | null>(null);
@@ -60,6 +72,32 @@ export default function AccountsPage() {
             setError(error instanceof Error ? error.message : 'Could not load your accounts.');
         } finally {
             setIsLoading(false);
+        }
+    }
+
+    async function confirmRemoval() {
+        if (!removal) return;
+        setIsRemoving(true);
+        setError('');
+        try {
+            await removal.run();
+            setRemoval(null);
+            await reloadSavedAccounts();
+        } catch (e) {
+            setRemoval(null);
+            setError(e instanceof Error ? e.message : 'Could not remove it. Please try again.');
+        } finally {
+            setIsRemoving(false);
+        }
+    }
+
+    async function handleManualSaved() {
+        setEditing(undefined);
+        setNotice(null);
+        try {
+            await reloadSavedAccounts();
+        } catch {
+            setError('Your account was saved, but the list could not be refreshed. Please reload the page.');
         }
     }
 
@@ -139,6 +177,7 @@ export default function AccountsPage() {
 
     const isLinkBusy = isConnecting && !linkError;
     const isBusy = isLoading || isLinkBusy || isSaving;
+    const bankCount = connections.filter(connection => !connection.manual).length;
     const accountCount = connections.reduce((count, connection) => count + connection.accounts.length, 0);
 
     return (
@@ -153,6 +192,9 @@ export default function AccountsPage() {
                     <Button variant="contained" color="success" disabled={isBusy} loading={isLinkBusy || isSaving}
                         onClick={() => initializeLink()} id="startLink">
                         {isSaving ? 'Saving connection…' : isLinkBusy ? 'Connecting…' : 'Connect bank'}
+                    </Button>
+                    <Button variant="outlined" color="success" disabled={isBusy} onClick={() => setEditing(null)}>
+                        Add manual account
                     </Button>
                 </Stack>
             </Stack>
@@ -176,7 +218,7 @@ export default function AccountsPage() {
                     </Stack>
                 )}
                 {connections.length > 0 && <Stack direction="row" spacing={1}>
-                    <Chip variant="outlined" label={`${connections.length} bank ${connections.length === 1 ? 'connection' : 'connections'}`} />
+                    {bankCount > 0 && <Chip variant="outlined" label={`${bankCount} bank ${bankCount === 1 ? 'connection' : 'connections'}`} />}
                     <Chip variant="outlined" label={`${accountCount} ${accountCount === 1 ? 'account' : 'accounts'}`} />
                 </Stack>}
             </Stack>
@@ -186,15 +228,37 @@ export default function AccountsPage() {
                     <Typography color="text.secondary" sx={{ maxWidth: 440, mx: 'auto', mb: 3 }}>
                         Connect a bank to see its checking, savings, and credit accounts grouped together.
                     </Typography>
-                    <Button variant="contained" color="success" disabled={isBusy} onClick={() => initializeLink()}>Connect your first bank</Button>
+                    <Stack direction="row" spacing={1} sx={{ justifyContent: 'center' }}>
+                        <Button variant="contained" color="success" disabled={isBusy} onClick={() => initializeLink()}>Connect your first bank</Button>
+                        <Button variant="outlined" color="success" disabled={isBusy} onClick={() => setEditing(null)}>Bank not listed? Add manually</Button>
+                    </Stack>
                 </Paper>
             )}
             <Stack spacing={3}>
                 {connections.map((connection, index) => (
                     <BankConnectionCard key={connection.id} connection={connection} number={index + 1}
-                        onReconnect={initializeLink} reconnectDisabled={isBusy} />
+                        onReconnect={initializeLink} reconnectDisabled={isBusy}
+                        onEditAccount={setEditing}
+                        onRemoveConnection={c => setRemoval({
+                            name: c.institutionName?.trim() || 'this bank',
+                            warning: 'This disconnects the bank and deletes its accounts and transactions. It will also drop out of any budgets.',
+                            run: () => removeConnection(c.id),
+                        })}
+                        onRemoveAccount={a => setRemoval({
+                            name: a.name, warning: 'This deletes the account and its balance.',
+                            run: () => deleteManualAccount(a.id),
+                        })} />
                 ))}
             </Stack>
+            {editing !== undefined && <ManualAccountDialog account={editing} onClose={() => setEditing(undefined)} onSaved={handleManualSaved} />}
+            <Dialog open={removal !== null} onClose={isRemoving ? undefined : () => setRemoval(null)}>
+                <DialogTitle>Remove {removal?.name}?</DialogTitle>
+                <DialogContent><DialogContentText>{removal?.warning}</DialogContentText></DialogContent>
+                <DialogActions>
+                    <Button onClick={() => setRemoval(null)} disabled={isRemoving}>Cancel</Button>
+                    <Button color="error" variant="contained" loading={isRemoving} onClick={confirmRemoval}>Remove</Button>
+                </DialogActions>
+            </Dialog>
         <AutoRefreshPrompt onRefresh={() => void reloadSavedAccounts().catch(() => setError('Could not load your accounts.'))} />
         </Container>
     );
