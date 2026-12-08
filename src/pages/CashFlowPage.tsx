@@ -59,7 +59,14 @@ function CashFlowView({ flow, currencies, onCurrency }: { flow: CashFlow; curren
     const current = rows[rows.length - 1];
     const max = Math.max(1, ...rows.flatMap(m => [m.moneyIn, m.moneyOut]));
     const totalOut = flow.spendingByCategory.reduce((sum, c) => sum + c.amount, 0);
-    const money = (value: number) => formatMoney(value, code);
+    // Whole units: cents add noise in a monthly overview and make the table wrap on phones.
+    const money = (value: number) => {
+        try {
+            return new Intl.NumberFormat(undefined, { style: 'currency', currency: code, maximumFractionDigits: 0 }).format(value);
+        } catch {
+            return formatMoney(value, code); // unofficial currency codes are not supported by Intl
+        }
+    };
     const signed = (value: number) => (value > 0 ? '+' : '') + money(value);
 
     const columns = [
@@ -115,7 +122,7 @@ function CashFlowView({ flow, currencies, onCurrency }: { flow: CashFlow; curren
                             <Text>{categoryLabels[c.category]}</Text>
                             <Text hasTabularNumbers>{money(c.amount)} · {Math.round((c.amount / totalOut) * 100)}%</Text>
                         </HStack>
-                        <div aria-hidden="true" style={{ height: 6, borderRadius: 3, background: 'var(--gray-4, #e5e7eb)' }}>
+                        <div aria-hidden="true" style={{ height: 6, borderRadius: 3, background: 'rgba(128, 128, 128, 0.25)' }}>
                             <div style={{ width: `${(c.amount / totalOut) * 100}%`, height: '100%', borderRadius: 3, background: 'var(--gray-8, #8a8f98)' }} />
                         </div>
                     </VStack>
