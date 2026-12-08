@@ -1,7 +1,7 @@
 import { test, expect } from './fixtures'
 
 test('signed-out visitors are sent to login', async ({ page }) => {
-  await page.route('**/api/me', route => route.fulfill({ status: 401, json: {} }))
+  await page.route(url => url.pathname === '/api/me', route => route.fulfill({ status: 401, json: {} }))
   await page.goto('/accounts')
   await expect(page).toHaveURL(/\/login/)
   await expect(page.getByRole('button', { name: 'Log in' })).toBeVisible()

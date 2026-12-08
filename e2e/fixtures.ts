@@ -11,7 +11,8 @@ export const test = base.extend<{ api: Record<string, unknown>; signedIn: void }
       '/api/auth/csrf': { headerName: 'X-CSRF-TOKEN', token: 't' },
       '/api/accounts': [],
     }
-    await page.route('**/api/**', route => {
+    // Match the path prefix, not a glob: Vite also serves source files under /src/api/.
+    await page.route(url => url.pathname.startsWith('/api/'), route => {
       const { pathname } = new URL(route.request().url())
       const body = { ...defaults, ...api }[pathname]
       return body === undefined ? route.fulfill({ status: 404, json: { message: `No mock for ${pathname}` } }) : route.fulfill({ json: body })
