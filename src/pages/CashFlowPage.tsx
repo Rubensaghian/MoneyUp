@@ -1,19 +1,20 @@
 import { useEffect, useState } from 'react';
 import { Banner } from '@astryxdesign/core/Banner';
+import { Button } from '@astryxdesign/core/Button';
 import { Card } from '@astryxdesign/core/Card';
 import { EmptyState } from '@astryxdesign/core/EmptyState';
 import { Heading } from '@astryxdesign/core/Heading';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Selector } from '@astryxdesign/core/Selector';
 import { Skeleton } from '@astryxdesign/core/Skeleton';
-import { Table } from '@astryxdesign/core/Table';
+import { Table, proportional } from '@astryxdesign/core/Table';
 import { Text } from '@astryxdesign/core/Text';
 import { VStack } from '@astryxdesign/core/VStack';
 import Page from '../components/Page';
 import { categoryLabels } from '../api/categories';
-import { getCashFlow } from '../api/cashflow';
-import type { CashFlow } from '../api/cashflow';
-import { formatMoney } from '../utils/format';
+import { getCashFlow, getCashFlowMonth } from '../api/cashflow';
+import type { CashFlow, CashFlowItem, CashFlowMonthDetail } from '../api/cashflow';
+import { formatDate, formatMoney } from '../utils/format';
 
 function monthLabel(month: string, style: 'short' | 'long' = 'short'): string {
     return new Date(`${month}-01T00:00:00Z`).toLocaleDateString(undefined, { month: style, year: 'numeric', timeZone: 'UTC' });
@@ -50,6 +51,7 @@ export default function CashFlowPage() {
 
 function CashFlowView({ flow, currencies, onCurrency }: { flow: CashFlow; currencies: string[]; onCurrency: (c: string) => void }) {
     const { currencyCode: code, months } = flow;
+    const [openMonth, setOpenMonth] = useState<string | null>(null);
     const rows = months.map(m => ({ ...m, net: m.moneyIn - m.moneyOut }));
     // Skip the current month (still going) and the empty months before the first activity, which would pull the average to zero.
     const full = rows.slice(0, -1);
@@ -71,7 +73,14 @@ function CashFlowView({ flow, currencies, onCurrency }: { flow: CashFlow; curren
 
     const columns = [
         { key: 'month', header: 'Month', renderCell: (m: typeof rows[number]) =>
-            <Text weight="semibold">{monthLabel(m.month)}{m === current ? ' (so far)' : ''}</Text> },
+            <VStack gap={0} align="start">
+                {/* A plain button: the design-system Button truncates the label in this narrow column. */}
+                <button type="button" onClick={() => setOpenMonth(m.month)} aria-label={`See transactions for ${monthLabel(m.month, 'long')}`}
+                    style={{ all: 'unset', cursor: 'pointer', fontWeight: 600, textDecoration: 'underline', textUnderlineOffset: 3 }}>
+                    {monthLabel(m.month)}
+                </button>
+                {m === current && <Text type="supporting" color="secondary">so far</Text>}
+            </VStack> },
         { key: 'in', header: 'Money in', align: 'end' as const, renderCell: (m: typeof rows[number]) => <Text hasTabularNumbers>{money(m.moneyIn)}</Text> },
         { key: 'out', header: 'Money out', align: 'end' as const, renderCell: (m: typeof rows[number]) => <Text hasTabularNumbers>{money(m.moneyOut)}</Text> },
         { key: 'net', header: 'Net', align: 'end' as const, renderCell: (m: typeof rows[number]) =>
@@ -114,6 +123,9 @@ function CashFlowView({ flow, currencies, onCurrency }: { flow: CashFlow; curren
                 <Table data={[...rows].reverse() as unknown as Record<string, unknown>[]} idKey="month" hasHover columns={columns as never} />
             </VStack></Card>
 
+            {openMonth && <MonthDetail key={`${code}-${openMonth}`} month={openMonth} currency={code} money={money}
+                onClose={() => setOpenMonth(null)} />}
+
             {flow.spendingByCategory.length > 0 && <Card padding={4}><VStack gap={2}>
                 <Heading level={2}>Where money went</Heading>
                 {flow.spendingByCategory.map(c => (
@@ -129,5 +141,51 @@ function CashFlowView({ flow, currencies, onCurrency }: { flow: CashFlow; curren
                 ))}
             </VStack></Card>}
         </VStack>
+    );
+}
+
+function MonthDetail({ month, currency, money, onClose }: { month: string; currency: string; money: (v: number) => string; onClose: () => void }) {
+    const [detail, setDetail] = useState<CashFlowMonthDetail | null>(null);
+    const [error, setError] = useState('');
+
+    useEffect(() => {
+        const controller = new AbortController();
+        getCashFlowMonth(month, currency, controller.signal)
+            .then(result => { if (!controller.signal.aborted) setDetail(result); })
+            .catch(e => {
+                if (!controller.signal.aborted) setError(e instanceof Error ? e.message : 'Could not load this month.');
+            });
+        return () => controller.abort();
+    }, [month, currency]);
+
+    const columns = [
+        { key: 'date', header: 'Date', renderCell: (t: CashFlowItem) => <Text>{formatDate(t.date)}</Text> },
+        { key: 'merchant', header: 'Merchant', renderCell: (t: CashFlowItem) =>
+            <VStack gap={0}><Text>{t.merchantName ?? 'Bank transaction'}</Text>
+                <Text type="supporting" color="secondary">{categoryLabels[t.category]} · {t.accountName}</Text></VStack> },
+        { key: 'amount', header: 'Amount', align: 'end' as const, width: proportional(1, { minWidth: 90 }), renderCell: (t: CashFlowItem) =>
+            <Text hasTabularNumbers>{formatMoney(t.amount, currency)}</Text> },
+    ];
+    const section = (title: string, items: CashFlowItem[]) => (
+        <VStack gap={1}>
+            <HStack justify="between">
+                <Heading level={3}>{title}</Heading>
+                <Text weight="semibold" hasTabularNumbers>{money(items.reduce((sum, t) => sum + t.amount, 0))}</Text>
+            </HStack>
+            {items.length === 0 ? <Text color="secondary">None this month.</Text>
+                : <Table data={items as unknown as Record<string, unknown>[]} idKey="id" hasHover density="compact" columns={columns as never} />}
+        </VStack>
+    );
+
+    return (
+        <div ref={el => el?.scrollIntoView({ block: 'nearest' })}><Card padding={4}><VStack gap={3}>
+            <HStack justify="between" align="center">
+                <Heading level={2}>{monthLabel(month, 'long')}</Heading>
+                <Button label="Close" size="sm" onClick={onClose} />
+            </HStack>
+            {error && <Banner status="error" title={error} />}
+            {!detail && !error && <Skeleton height={160} />}
+            {detail && <>{section('Money in', detail.moneyIn)}{section('Money out', detail.moneyOut)}</>}
+        </VStack></Card></div>
     );
 }
