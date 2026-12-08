@@ -70,7 +70,8 @@ export default function BankConnectionCard({ connection, number, onReconnect, re
             ) : (
               <Grid columns={{ minWidth: 260, repeat: 'fit' }} gap={3}>
                 {connection.accounts.map(account => (
-                  <Card key={account.id} variant="muted" padding={3}>
+                  <Card key={account.id} variant="muted" padding={3}
+                    style={{ border: '1px solid color-mix(in srgb, currentColor 12%, transparent)' }}>
                     <VStack gap={2}>
                       <VStack gap={0.5}>
                         <Text weight="semibold">{account.name}</Text>
