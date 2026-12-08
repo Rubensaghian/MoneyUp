@@ -9,7 +9,7 @@ import { Heading } from '@astryxdesign/core/Heading';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Text } from '@astryxdesign/core/Text';
 import { VStack } from '@astryxdesign/core/VStack';
-import type { BankConnection } from '../api/accounts';
+import type { BankAccount, BankConnection } from '../api/accounts';
 import { formatMoney } from '../utils/format';
 
 type Props = {
@@ -17,9 +17,14 @@ type Props = {
   number: number;
   onReconnect: (connectionId: string) => void;
   reconnectDisabled: boolean;
+  onRemoveConnection: (connection: BankConnection) => void;
+  onEditAccount: (account: BankAccount) => void;
+  onRemoveAccount: (account: BankAccount) => void;
 };
 
-export default function BankConnectionCard({ connection, number, onReconnect, reconnectDisabled }: Props) {
+export default function BankConnectionCard({ connection, number, onReconnect, reconnectDisabled,
+  onRemoveConnection, onEditAccount, onRemoveAccount }: Props) {
+  const manual = connection.manual === true;
   const { errorCode, transactionsSyncedAt } = connection;
   // Only warn about what the user can fix by logging in again; other failures are logged on the server.
   const problem = errorCode === 'ITEM_LOGIN_REQUIRED' ? 'Log in to this bank again to keep it updating.'
@@ -40,15 +45,19 @@ export default function BankConnectionCard({ connection, number, onReconnect, re
                 <Avatar name={heading} shape="rounded" size="lg" tooltip={false} />
                 <VStack gap={0.5}>
                   <Heading level={2} id={headingId}>{heading}</Heading>
-                  <Text type="supporting" color="secondary">
+                  {!manual && <Text type="supporting" color="secondary">
                     {connection.accountsLastFetchedAt
                       ? `Details retrieved ${new Date(connection.accountsLastFetchedAt).toLocaleString()}`
                       : 'Account details have not been retrieved yet'}
                     {transactionsSyncedAt && ` · Transactions synced ${new Date(transactionsSyncedAt).toLocaleString()}`}
-                  </Text>
+                  </Text>}
                 </VStack>
               </HStack>
-              <Badge label={`${count} ${count === 1 ? 'account' : 'accounts'}`} />
+              <HStack gap={1} align="center">
+                <Badge label={`${count} ${count === 1 ? 'account' : 'accounts'}`} />
+                {!manual && <Button label="Remove" size="sm" variant="destructive" isDisabled={reconnectDisabled}
+                  tooltip={`Remove ${heading}`} onClick={() => onRemoveConnection(connection)} />}
+              </HStack>
             </HStack>
             {problem && (
               <Banner status="warning" title={problem}
@@ -94,6 +103,13 @@ export default function BankConnectionCard({ connection, number, onReconnect, re
                           </Text>
                         )}
                       </VStack>
+                      {manual && (
+                        <HStack gap={1}>
+                          <Button label="Edit" size="sm" tooltip={`Edit ${account.name}`} onClick={() => onEditAccount(account)} />
+                          <Button label="Remove" size="sm" variant="destructive" tooltip={`Remove ${account.name}`}
+                            onClick={() => onRemoveAccount(account)} />
+                        </HStack>
+                      )}
                     </VStack>
                   </Card>
                 ))}

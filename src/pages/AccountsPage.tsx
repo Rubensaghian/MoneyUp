@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { AlertDialog } from '@astryxdesign/core/AlertDialog';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
 import { Card } from '@astryxdesign/core/Card';
@@ -11,11 +12,14 @@ import { VStack } from '@astryxdesign/core/VStack';
 import { usePlaidLink } from 'react-plaid-link';
 import type { PlaidLinkOnExit } from 'react-plaid-link';
 import { ApiError, postJson } from '../api/client';
-import { getAccounts } from '../api/accounts';
-import type { BankConnection, ConnectionSetupResponse } from '../api/accounts';
+import { deleteManualAccount, getAccounts, removeConnection } from '../api/accounts';
+import type { BankAccount, BankConnection, ConnectionSetupResponse } from '../api/accounts';
 import Page from '../components/Page';
 import AutoRefreshPrompt from '../components/AutoRefreshPrompt';
 import BankConnectionCard from '../components/BankConnectionCard';
+import ManualAccountDialog from '../components/ManualAccountDialog';
+
+type Removal = { name: string; warning: string; run: () => Promise<void> };
 
 export default function AccountsPage() {
     const [linkToken, setLinkToken] = useState<string | null>(null);
@@ -26,6 +30,10 @@ export default function AccountsPage() {
     const [isLoading, setIsLoading] = useState(true);
     const [isSaving, setIsSaving] = useState(false);
     const [notice, setNotice] = useState<{ severity: 'success' | 'warning'; message: string } | null>(null);
+    // undefined: closed, null: adding, an account: editing.
+    const [editing, setEditing] = useState<BankAccount | null | undefined>(undefined);
+    const [removal, setRemoval] = useState<Removal | null>(null);
+    const [isRemoving, setIsRemoving] = useState(false);
     const openedToken = useRef<string | null>(null);
     // Set while Link is reopening an existing bank ("update mode"), null while adding one.
     const reconnectId = useRef<string | null>(null);
@@ -60,6 +68,32 @@ export default function AccountsPage() {
             setError(error instanceof Error ? error.message : 'Could not load your accounts.');
         } finally {
             setIsLoading(false);
+        }
+    }
+
+    async function confirmRemoval() {
+        if (!removal) return;
+        setIsRemoving(true);
+        setError('');
+        try {
+            await removal.run();
+            setRemoval(null);
+            await reloadSavedAccounts();
+        } catch (e) {
+            setRemoval(null);
+            setError(e instanceof Error ? e.message : 'Could not remove it. Please try again.');
+        } finally {
+            setIsRemoving(false);
+        }
+    }
+
+    async function handleManualSaved() {
+        setEditing(undefined);
+        setNotice(null);
+        try {
+            await reloadSavedAccounts();
+        } catch {
+            setError('Your account was saved, but the list could not be refreshed. Please reload the page.');
         }
     }
 
@@ -139,14 +173,18 @@ export default function AccountsPage() {
 
     const isLinkBusy = isConnecting && !linkError;
     const isBusy = isLoading || isLinkBusy || isSaving;
+    const bankCount = connections.filter(connection => !connection.manual).length;
     const accountCount = connections.reduce((count, connection) => count + connection.accounts.length, 0);
 
     const connectLabel = isSaving ? 'Saving connection…' : isLinkBusy ? 'Connecting…' : 'Connect bank';
 
     return (
         <Page title="Accounts" subtitle="Your bank connections, with each account in one place."
-            actions={connections.length > 0 && <Button label={connectLabel} variant="primary" isLoading={isLinkBusy || isSaving}
-                isDisabled={isBusy} onClick={() => initializeLink()} />}>
+            actions={connections.length > 0 && <HStack gap={1}>
+                <Button label="Add manual account" isDisabled={isBusy} onClick={() => setEditing(null)} />
+                <Button label={connectLabel} variant="primary" isLoading={isLinkBusy || isSaving}
+                    isDisabled={isBusy} onClick={() => initializeLink()} />
+            </HStack>}>
             {error && <Banner status="error" title={error}
                 endContent={<Button label="Reload list" size="sm" isDisabled={isBusy} onClick={retrySavedAccounts} />} />}
             {mfaMessage && <Banner status="warning" title={mfaMessage}
@@ -159,21 +197,38 @@ export default function AccountsPage() {
             </VStack>}
             {isSaving && <Text role="status" color="secondary">Saving your bank connection…</Text>}
             {connections.length > 0 && <HStack gap={1}>
-                <Token label={`${connections.length} bank ${connections.length === 1 ? 'connection' : 'connections'}`} />
+                {bankCount > 0 && <Token label={`${bankCount} bank ${bankCount === 1 ? 'connection' : 'connections'}`} />}
                 <Token label={`${accountCount} ${accountCount === 1 ? 'account' : 'accounts'}`} />
             </HStack>}
             {!isLoading && !error && connections.length === 0 && (
                 <Card padding={6}>
                     <EmptyState headingLevel={2} title="Your accounts start here"
                         description="Connect a bank to see its checking, savings, and credit accounts grouped together."
-                        actions={<Button label="Connect your first bank" variant="primary" isLoading={isLinkBusy || isSaving}
-                            isDisabled={isBusy} onClick={() => initializeLink()} />} />
+                        actions={<>
+                            <Button label="Connect your first bank" variant="primary" isLoading={isLinkBusy || isSaving}
+                                isDisabled={isBusy} onClick={() => initializeLink()} />
+                            <Button label="Bank not listed? Add manually" isDisabled={isBusy} onClick={() => setEditing(null)} />
+                        </>} />
                 </Card>
             )}
             {connections.map((connection, index) => (
                 <BankConnectionCard key={connection.id} connection={connection} number={index + 1}
-                    onReconnect={initializeLink} reconnectDisabled={isBusy} />
+                    onReconnect={initializeLink} reconnectDisabled={isBusy}
+                    onEditAccount={setEditing}
+                    onRemoveConnection={c => setRemoval({
+                        name: c.institutionName?.trim() || 'this bank',
+                        warning: 'This disconnects the bank and deletes its accounts and transactions. It will also drop out of any budgets.',
+                        run: () => removeConnection(c.id),
+                    })}
+                    onRemoveAccount={a => setRemoval({
+                        name: a.name, warning: 'This deletes the account and its balance.',
+                        run: () => deleteManualAccount(a.id),
+                    })} />
             ))}
+            {editing !== undefined && <ManualAccountDialog account={editing} onClose={() => setEditing(undefined)} onSaved={handleManualSaved} />}
+            <AlertDialog isOpen={removal !== null} onOpenChange={open => { if (!open && !isRemoving) setRemoval(null); }}
+                title={`Remove ${removal?.name ?? ''}?`} description={removal?.warning ?? ''}
+                actionLabel="Remove" actionVariant="destructive" isActionLoading={isRemoving} onAction={() => void confirmRemoval()} />
             <AutoRefreshPrompt onRefresh={() => void reloadSavedAccounts().catch(() => setError('Could not load your accounts.'))} />
         </Page>
     );
