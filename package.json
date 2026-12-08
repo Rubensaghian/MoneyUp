@@ -29,7 +29,7 @@
   "devDependencies": {
     "@emnapi/core": "^1.11.3",
     "@emnapi/runtime": "^1.11.3",
-    "@eslint/js": "^9.36.0",
+    "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.65.2",
     "@types/react": "^19.1.13",
     "@types/react-dom": "^19.1.9",
