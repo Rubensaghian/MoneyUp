@@ -1,5 +1,133 @@
-import ComingSoon from '../components/ComingSoon';
+import { useEffect, useState } from 'react';
+import { Banner } from '@astryxdesign/core/Banner';
+import { Card } from '@astryxdesign/core/Card';
+import { EmptyState } from '@astryxdesign/core/EmptyState';
+import { Heading } from '@astryxdesign/core/Heading';
+import { HStack } from '@astryxdesign/core/HStack';
+import { Selector } from '@astryxdesign/core/Selector';
+import { Skeleton } from '@astryxdesign/core/Skeleton';
+import { Table } from '@astryxdesign/core/Table';
+import { Text } from '@astryxdesign/core/Text';
+import { VStack } from '@astryxdesign/core/VStack';
+import Page from '../components/Page';
+import { categoryLabels } from '../api/categories';
+import { getCashFlow } from '../api/cashflow';
+import type { CashFlow } from '../api/cashflow';
+import { formatMoney } from '../utils/format';
+
+function monthLabel(month: string, style: 'short' | 'long' = 'short'): string {
+    return new Date(`${month}-01T00:00:00Z`).toLocaleDateString(undefined, { month: style, year: 'numeric', timeZone: 'UTC' });
+}
 
 export default function CashFlowPage() {
-    return <ComingSoon title="Cash flow" description="See how money moves in and out of your accounts." />;
+    const [data, setData] = useState<CashFlow[] | null>(null);
+    const [error, setError] = useState('');
+    const [currency, setCurrency] = useState('');
+
+    useEffect(() => {
+        const controller = new AbortController();
+        getCashFlow(controller.signal)
+            .then(result => { if (!controller.signal.aborted) setData(result); })
+            .catch(e => {
+                if (!controller.signal.aborted) setError(e instanceof Error ? e.message : 'Could not load your cash flow.');
+            });
+        return () => controller.abort();
+    }, []);
+
+    const selected = data?.find(c => c.currencyCode === currency) ?? data?.[0];
+    return (
+        <Page title="Cash flow" subtitle="Money in and out of your accounts each month. Transfers between your accounts are left out.">
+            {error && <Banner status="error" title={error} />}
+            {!data && !error && <Card padding={6}><Skeleton height={240} /></Card>}
+            {data && !selected && <Card padding={6}>
+                <EmptyState title="No cash flow yet" description="Link a bank or add transactions to see money in and out." headingLevel={2} />
+            </Card>}
+            {data && selected && <CashFlowView flow={selected}
+                currencies={data.length > 1 ? data.map(c => c.currencyCode) : []} onCurrency={setCurrency} />}
+        </Page>
+    );
+}
+
+function CashFlowView({ flow, currencies, onCurrency }: { flow: CashFlow; currencies: string[]; onCurrency: (c: string) => void }) {
+    const { currencyCode: code, months } = flow;
+    const rows = months.map(m => ({ ...m, net: m.moneyIn - m.moneyOut }));
+    // Skip the current month (still going) and the empty months before the first activity, which would pull the average to zero.
+    const full = rows.slice(0, -1);
+    const firstActive = full.findIndex(m => m.moneyIn || m.moneyOut);
+    const completed = firstActive < 0 ? [] : full.slice(firstActive);
+    const average = completed.length ? completed.reduce((sum, m) => sum + m.net, 0) / completed.length : 0;
+    const current = rows[rows.length - 1];
+    const max = Math.max(1, ...rows.flatMap(m => [m.moneyIn, m.moneyOut]));
+    const totalOut = flow.spendingByCategory.reduce((sum, c) => sum + c.amount, 0);
+    // Whole units: cents add noise in a monthly overview and make the table wrap on phones.
+    const money = (value: number) => {
+        try {
+            return new Intl.NumberFormat(undefined, { style: 'currency', currency: code, maximumFractionDigits: 0 }).format(value);
+        } catch {
+            return formatMoney(value, code); // unofficial currency codes are not supported by Intl
+        }
+    };
+    const signed = (value: number) => (value > 0 ? '+' : '') + money(value);
+
+    const columns = [
+        { key: 'month', header: 'Month', renderCell: (m: typeof rows[number]) =>
+            <Text weight="semibold">{monthLabel(m.month)}{m === current ? ' (so far)' : ''}</Text> },
+        { key: 'in', header: 'Money in', align: 'end' as const, renderCell: (m: typeof rows[number]) => <Text hasTabularNumbers>{money(m.moneyIn)}</Text> },
+        { key: 'out', header: 'Money out', align: 'end' as const, renderCell: (m: typeof rows[number]) => <Text hasTabularNumbers>{money(m.moneyOut)}</Text> },
+        { key: 'net', header: 'Net', align: 'end' as const, renderCell: (m: typeof rows[number]) =>
+            <Text weight="semibold" hasTabularNumbers color={m.net < 0 ? 'primary' : 'accent'}>{signed(m.net)}</Text> },
+    ];
+
+    return (
+        <VStack gap={4}>
+            <HStack gap={4} wrap="wrap" align="end">
+                <Card padding={4}><VStack gap={0.5}>
+                    <Text color="secondary">Average net, past {completed.length} full months</Text>
+                    <Heading level={2}>{signed(average)}</Heading>
+                </VStack></Card>
+                <Card padding={4}><VStack gap={0.5}>
+                    <Text color="secondary">{monthLabel(current.month, 'long')} so far</Text>
+                    <Heading level={2}>{signed(current.net)}</Heading>
+                </VStack></Card>
+                {currencies.length > 0 && <Selector label="Currency" width={140} value={code}
+                    onChange={v => v && onCurrency(v)} options={currencies.map(c => ({ value: c, label: c }))} />}
+            </HStack>
+
+            <Card padding={4}><VStack gap={2}>
+                <Heading level={2}>Last {months.length} months</Heading>
+                {/* Decorative: the table below has the same numbers. */}
+                <div aria-hidden="true" style={{ display: 'flex', gap: 6, alignItems: 'flex-end', height: 180 }}>
+                    {rows.map(m => (
+                        <div key={m.month} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', height: '100%', justifyContent: 'flex-end' }}>
+                            <div style={{ display: 'flex', gap: 2, alignItems: 'flex-end', width: '100%', height: '100%' }}>
+                                <div title={`In ${money(m.moneyIn)}`} style={{ flex: 1, height: `${(m.moneyIn / max) * 100}%`, background: 'var(--green-9, #2e9e5b)', borderRadius: '3px 3px 0 0' }} />
+                                <div title={`Out ${money(m.moneyOut)}`} style={{ flex: 1, height: `${(m.moneyOut / max) * 100}%`, background: 'var(--gray-8, #8a8f98)', borderRadius: '3px 3px 0 0' }} />
+                            </div>
+                            <Text type="supporting" color="secondary">{new Date(`${m.month}-01T00:00:00Z`).toLocaleDateString(undefined, { month: 'narrow', timeZone: 'UTC' })}</Text>
+                        </div>
+                    ))}
+                </div>
+                <HStack gap={3}>
+                    <Text type="supporting"><span style={{ color: 'var(--green-9, #2e9e5b)' }}>■</span> Money in</Text>
+                    <Text type="supporting"><span style={{ color: 'var(--gray-8, #8a8f98)' }}>■</span> Money out</Text>
+                </HStack>
+                <Table data={[...rows].reverse() as unknown as Record<string, unknown>[]} idKey="month" hasHover columns={columns as never} />
+            </VStack></Card>
+
+            {flow.spendingByCategory.length > 0 && <Card padding={4}><VStack gap={2}>
+                <Heading level={2}>Where money went</Heading>
+                {flow.spendingByCategory.map(c => (
+                    <VStack key={c.category} gap={0.5}>
+                        <HStack justify="between">
+                            <Text>{categoryLabels[c.category]}</Text>
+                            <Text hasTabularNumbers>{money(c.amount)} · {Math.round((c.amount / totalOut) * 100)}%</Text>
+                        </HStack>
+                        <div aria-hidden="true" style={{ height: 6, borderRadius: 3, background: 'rgba(128, 128, 128, 0.25)' }}>
+                            <div style={{ width: `${(c.amount / totalOut) * 100}%`, height: '100%', borderRadius: 3, background: 'var(--gray-8, #8a8f98)' }} />
+                        </div>
+                    </VStack>
+                ))}
+            </VStack></Card>}
+        </VStack>
+    );
 }
