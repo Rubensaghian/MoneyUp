@@ -1,2 +1,6 @@
 @import '@astryxdesign/core/reset.css';
 @import '@astryxdesign/core/astryx.css';
+
+/* The page links sit in the top bar on wide screens and fold into the menu on narrow ones. */
+.nav-desktop { display: none; }
+@media (min-width: 1024px) { .nav-desktop { display: block; } .nav-mobile { display: none; } }

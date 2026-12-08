@@ -1,9 +1,10 @@
 import React from 'react';
-import CssBaseline from '@mui/material/CssBaseline';
+import { LinkProvider } from '@astryxdesign/core/Link';
 
 import {BrowserRouter, Routes, Route} from 'react-router-dom';
 import AuthProvider from './auth/AuthProvider';
 import RequireAuth from './auth/RequireAuth';
+import RouterLink from './components/RouterLink';
 import Navigation from './components/Navigation';
 import AccountsPage from './pages/AccountsPage';
 import BudgetPage from './pages/BudgetPage';
@@ -20,7 +21,7 @@ const App: React.FC = () => {
     return (
     <BrowserRouter>
       <AuthProvider>
-        <CssBaseline enableColorScheme />
+        <LinkProvider component={RouterLink}>
         <Navigation />
         <Routes>
             <Route element={<RequireAuth />}>
@@ -36,6 +37,7 @@ const App: React.FC = () => {
             <Route path="/login" element={<Login />} />
             <Route path="/reset-password" element={<ResetPasswordPage />} />
         </Routes>
+        </LinkProvider>
       </AuthProvider>
     </BrowserRouter>
     )

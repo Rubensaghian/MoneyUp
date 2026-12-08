@@ -1,5 +1,6 @@
-import Alert from '@mui/material/Alert';
-import Button from '@mui/material/Button';
+import { Banner } from '@astryxdesign/core/Banner';
+import { Button } from '@astryxdesign/core/Button';
+import { Spinner } from '@astryxdesign/core/Spinner';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from './AuthContext';
 
@@ -7,13 +8,12 @@ export default function RequireAuth() {
   const { user, isLoading, error, refreshSession } = useAuth();
   const location = useLocation();
 
-  if (isLoading) return <p role="status">Checking your session…</p>;
+  if (isLoading) return <div role="status" style={{ display: 'grid', placeItems: 'center', padding: 64 }}><Spinner size="lg" label="Checking your session…" /></div>;
 
   if (error) {
     return (
-      <Alert severity="error" action={<Button onClick={() => void refreshSession()}>Retry</Button>}>
-        {error}
-      </Alert>
+      <Banner status="error" title={error}
+        endContent={<Button label="Retry" size="sm" onClick={() => void refreshSession()} />} />
     );
   }
 

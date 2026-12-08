@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import Button from '@mui/material/Button';
-import Snackbar from '@mui/material/Snackbar';
+import { Button } from '@astryxdesign/core/Button';
+import { useToast } from '@astryxdesign/core/Toast';
 import { getJson } from '../api/client';
 
 const POLL_MS = 45_000;
@@ -12,6 +12,7 @@ const fetchVersion = (signal?: AbortSignal) => getJson<{ version: string }>('/ap
 
 /** Polls the cheap DB-backed /api/data-version (never Plaid) while the tab is visible and the user is active, and offers a refetch on change. */
 export default function AutoRefreshPrompt({ onRefresh }: { onRefresh: () => void }) {
+    const toast = useToast();
     const [available, setAvailable] = useState(false);
     const known = useRef<string | null>(null);
     const lastActivity = useRef(Date.now());
@@ -66,8 +67,14 @@ export default function AutoRefreshPrompt({ onRefresh }: { onRefresh: () => void
         onRefresh();
     }
 
-    return (
-        <Snackbar open={available} message="New data available"
-            action={<Button color="inherit" size="small" onClick={() => void refresh()}>Refresh</Button>} />
-    );
+    useEffect(() => {
+        if (!available) return;
+        return toast({
+            body: 'New data available', isAutoHide: false,
+            endContent: <Button label="Refresh" size="sm" variant="ghost" onClick={() => void refresh()} />,
+        });
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- show once per change; refresh only reads refs and onRefresh
+    }, [available]);
+
+    return null;
 }
