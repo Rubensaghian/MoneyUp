@@ -1,24 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import Alert from '@mui/material/Alert';
-import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import Chip from '@mui/material/Chip';
-import CircularProgress from '@mui/material/CircularProgress';
-import Container from '@mui/material/Container';
-import Paper from '@mui/material/Paper';
-import Stack from '@mui/material/Stack';
-import Typography from '@mui/material/Typography';
-import { Link as RouterLink } from 'react-router-dom';
+import { AlertDialog } from '@astryxdesign/core/AlertDialog';
+import { Banner } from '@astryxdesign/core/Banner';
+import { Button } from '@astryxdesign/core/Button';
+import { Card } from '@astryxdesign/core/Card';
+import { EmptyState } from '@astryxdesign/core/EmptyState';
+import { HStack } from '@astryxdesign/core/HStack';
+import { Skeleton } from '@astryxdesign/core/Skeleton';
+import { Text } from '@astryxdesign/core/Text';
+import { Token } from '@astryxdesign/core/Token';
+import { VStack } from '@astryxdesign/core/VStack';
 import { usePlaidLink } from 'react-plaid-link';
 import type { PlaidLinkOnExit } from 'react-plaid-link';
 import { ApiError, postJson } from '../api/client';
-import Dialog from '@mui/material/Dialog';
-import DialogActions from '@mui/material/DialogActions';
-import DialogContent from '@mui/material/DialogContent';
-import DialogContentText from '@mui/material/DialogContentText';
-import DialogTitle from '@mui/material/DialogTitle';
 import { deleteManualAccount, getAccounts, removeConnection } from '../api/accounts';
 import type { BankAccount, BankConnection, ConnectionSetupResponse } from '../api/accounts';
+import Page from '../components/Page';
 import AutoRefreshPrompt from '../components/AutoRefreshPrompt';
 import BankConnectionCard from '../components/BankConnectionCard';
 import ManualAccountDialog from '../components/ManualAccountDialog';
@@ -180,86 +176,60 @@ export default function AccountsPage() {
     const bankCount = connections.filter(connection => !connection.manual).length;
     const accountCount = connections.reduce((count, connection) => count + connection.accounts.length, 0);
 
+    const connectLabel = isSaving ? 'Saving connection…' : isLinkBusy ? 'Connecting…' : 'Connect bank';
+
     return (
-        <Container component="main" maxWidth="lg" id="AccountsPage" sx={{ my: { xs: 4, sm: 6 }, pb: 5 }}>
-            <Stack component="header" direction={{ xs: 'column', md: 'row' }} spacing={2}
-                sx={{ mb: 3, alignItems: { xs: 'flex-start', md: 'center' }, justifyContent: 'space-between' }}>
-                <Box>
-                    <Typography component="h1" variant="h4" sx={{ mb: 0.5, fontWeight: 600 }}>Accounts</Typography>
-                    <Typography color="text.secondary">Your bank connections, with each account in one place.</Typography>
-                </Box>
-                <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
-                    <Button variant="contained" color="success" disabled={isBusy} loading={isLinkBusy || isSaving}
-                        onClick={() => initializeLink()} id="startLink">
-                        {isSaving ? 'Saving connection…' : isLinkBusy ? 'Connecting…' : 'Connect bank'}
-                    </Button>
-                    <Button variant="outlined" color="success" disabled={isBusy} onClick={() => setEditing(null)}>
-                        Add manual account
-                    </Button>
-                </Stack>
-            </Stack>
-            <Stack spacing={2} sx={{ mb: connections.length > 0 || error || mfaMessage || notice || isLoading ? 3 : 0 }}>
-                {error && <Alert severity="error" action={
-                    <Button color="inherit" size="small" disabled={isBusy} onClick={retrySavedAccounts}>Reload list</Button>
-                }>{error}</Alert>}
-                {mfaMessage && <Alert severity="warning" action={
-                    <Button color="inherit" size="small" component={RouterLink} to="/profile">Go to Profile</Button>
-                }>{mfaMessage}</Alert>}
-                {linkError && <Alert severity="error" action={
-                    <Button color="inherit" size="small" onClick={() => window.location.reload()}>Reload page</Button>
-                }>The bank connection window could not load. Reload the page and try again.</Alert>}
-                {notice && <Alert severity={notice.severity} onClose={() => setNotice(null)}>{notice.message}</Alert>}
-                {(isLoading || isSaving) && (
-                    <Stack direction="row" spacing={1.5} role="status" sx={{ alignItems: 'center' }}>
-                        <CircularProgress size={18} color="success" aria-hidden="true" />
-                        <Typography variant="body2" color="text.secondary">
-                            {isSaving ? 'Saving your bank connection…' : 'Loading your saved accounts…'}
-                        </Typography>
-                    </Stack>
-                )}
-                {connections.length > 0 && <Stack direction="row" spacing={1}>
-                    {bankCount > 0 && <Chip variant="outlined" label={`${bankCount} bank ${bankCount === 1 ? 'connection' : 'connections'}`} />}
-                    <Chip variant="outlined" label={`${accountCount} ${accountCount === 1 ? 'account' : 'accounts'}`} />
-                </Stack>}
-            </Stack>
+        <Page title="Accounts" subtitle="Your bank connections, with each account in one place."
+            actions={connections.length > 0 && <HStack gap={1}>
+                <Button label="Add manual account" isDisabled={isBusy} onClick={() => setEditing(null)} />
+                <Button label={connectLabel} variant="primary" isLoading={isLinkBusy || isSaving}
+                    isDisabled={isBusy} onClick={() => initializeLink()} />
+            </HStack>}>
+            {error && <Banner status="error" title={error}
+                endContent={<Button label="Reload list" size="sm" isDisabled={isBusy} onClick={retrySavedAccounts} />} />}
+            {mfaMessage && <Banner status="warning" title={mfaMessage}
+                endContent={<Button label="Go to Profile" size="sm" href="/profile" />} />}
+            {linkError && <Banner status="error" title="The bank connection window could not load. Reload the page and try again."
+                endContent={<Button label="Reload page" size="sm" onClick={() => window.location.reload()} />} />}
+            {notice && <Banner status={notice.severity} title={notice.message} isDismissable onDismiss={() => setNotice(null)} />}
+            {isLoading && <VStack gap={3} role="status" aria-label="Loading your saved accounts">
+                <Skeleton width="100%" height={200} />
+            </VStack>}
+            {isSaving && <Text role="status" color="secondary">Saving your bank connection…</Text>}
+            {connections.length > 0 && <HStack gap={1}>
+                {bankCount > 0 && <Token label={`${bankCount} bank ${bankCount === 1 ? 'connection' : 'connections'}`} />}
+                <Token label={`${accountCount} ${accountCount === 1 ? 'account' : 'accounts'}`} />
+            </HStack>}
             {!isLoading && !error && connections.length === 0 && (
-                <Paper variant="outlined" sx={{ p: { xs: 4, sm: 7 }, borderRadius: 3, textAlign: 'center' }}>
-                    <Typography component="h2" variant="h5" sx={{ mb: 1 }}>Your accounts start here</Typography>
-                    <Typography color="text.secondary" sx={{ maxWidth: 440, mx: 'auto', mb: 3 }}>
-                        Connect a bank to see its checking, savings, and credit accounts grouped together.
-                    </Typography>
-                    <Stack direction="row" spacing={1} sx={{ justifyContent: 'center' }}>
-                        <Button variant="contained" color="success" disabled={isBusy} onClick={() => initializeLink()}>Connect your first bank</Button>
-                        <Button variant="outlined" color="success" disabled={isBusy} onClick={() => setEditing(null)}>Bank not listed? Add manually</Button>
-                    </Stack>
-                </Paper>
+                <Card padding={6}>
+                    <EmptyState headingLevel={2} title="Your accounts start here"
+                        description="Connect a bank to see its checking, savings, and credit accounts grouped together."
+                        actions={<>
+                            <Button label="Connect your first bank" variant="primary" isLoading={isLinkBusy || isSaving}
+                                isDisabled={isBusy} onClick={() => initializeLink()} />
+                            <Button label="Bank not listed? Add manually" isDisabled={isBusy} onClick={() => setEditing(null)} />
+                        </>} />
+                </Card>
             )}
-            <Stack spacing={3}>
-                {connections.map((connection, index) => (
-                    <BankConnectionCard key={connection.id} connection={connection} number={index + 1}
-                        onReconnect={initializeLink} reconnectDisabled={isBusy}
-                        onEditAccount={setEditing}
-                        onRemoveConnection={c => setRemoval({
-                            name: c.institutionName?.trim() || 'this bank',
-                            warning: 'This disconnects the bank and deletes its accounts and transactions. It will also drop out of any budgets.',
-                            run: () => removeConnection(c.id),
-                        })}
-                        onRemoveAccount={a => setRemoval({
-                            name: a.name, warning: 'This deletes the account and its balance.',
-                            run: () => deleteManualAccount(a.id),
-                        })} />
-                ))}
-            </Stack>
+            {connections.map((connection, index) => (
+                <BankConnectionCard key={connection.id} connection={connection} number={index + 1}
+                    onReconnect={initializeLink} reconnectDisabled={isBusy}
+                    onEditAccount={setEditing}
+                    onRemoveConnection={c => setRemoval({
+                        name: c.institutionName?.trim() || 'this bank',
+                        warning: 'This disconnects the bank and deletes its accounts and transactions. It will also drop out of any budgets.',
+                        run: () => removeConnection(c.id),
+                    })}
+                    onRemoveAccount={a => setRemoval({
+                        name: a.name, warning: 'This deletes the account and its balance.',
+                        run: () => deleteManualAccount(a.id),
+                    })} />
+            ))}
             {editing !== undefined && <ManualAccountDialog account={editing} onClose={() => setEditing(undefined)} onSaved={handleManualSaved} />}
-            <Dialog open={removal !== null} onClose={isRemoving ? undefined : () => setRemoval(null)}>
-                <DialogTitle>Remove {removal?.name}?</DialogTitle>
-                <DialogContent><DialogContentText>{removal?.warning}</DialogContentText></DialogContent>
-                <DialogActions>
-                    <Button onClick={() => setRemoval(null)} disabled={isRemoving}>Cancel</Button>
-                    <Button color="error" variant="contained" loading={isRemoving} onClick={confirmRemoval}>Remove</Button>
-                </DialogActions>
-            </Dialog>
-        <AutoRefreshPrompt onRefresh={() => void reloadSavedAccounts().catch(() => setError('Could not load your accounts.'))} />
-        </Container>
+            <AlertDialog isOpen={removal !== null} onOpenChange={open => { if (!open && !isRemoving) setRemoval(null); }}
+                title={`Remove ${removal?.name ?? ''}?`} description={removal?.warning ?? ''}
+                actionLabel="Remove" actionVariant="destructive" isActionLoading={isRemoving} onAction={() => void confirmRemoval()} />
+            <AutoRefreshPrompt onRefresh={() => void reloadSavedAccounts().catch(() => setError('Could not load your accounts.'))} />
+        </Page>
     );
 }

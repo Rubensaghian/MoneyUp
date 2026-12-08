@@ -1,21 +1,21 @@
 import { useEffect, useState } from 'react';
-import Alert from '@mui/material/Alert';
-import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import Chip from '@mui/material/Chip';
-import LinearProgress from '@mui/material/LinearProgress';
-import MenuItem from '@mui/material/MenuItem';
-import Paper from '@mui/material/Paper';
-import Stack from '@mui/material/Stack';
-import Table from '@mui/material/Table';
-import TableBody from '@mui/material/TableBody';
-import TableCell from '@mui/material/TableCell';
-import TableContainer from '@mui/material/TableContainer';
-import TableHead from '@mui/material/TableHead';
-import TablePagination from '@mui/material/TablePagination';
-import TableRow from '@mui/material/TableRow';
-import TextField from '@mui/material/TextField';
-import Typography from '@mui/material/Typography';
+import { Badge } from '@astryxdesign/core/Badge';
+import { Banner } from '@astryxdesign/core/Banner';
+import { Button } from '@astryxdesign/core/Button';
+import { Card } from '@astryxdesign/core/Card';
+import { EmptyState } from '@astryxdesign/core/EmptyState';
+import { Grid } from '@astryxdesign/core/Grid';
+import { Heading } from '@astryxdesign/core/Heading';
+import { HStack } from '@astryxdesign/core/HStack';
+import { Pagination } from '@astryxdesign/core/Pagination';
+import { ProgressBar } from '@astryxdesign/core/ProgressBar';
+import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
+import { Skeleton } from '@astryxdesign/core/Skeleton';
+import { Table } from '@astryxdesign/core/Table';
+import { Text } from '@astryxdesign/core/Text';
+import { TextInput } from '@astryxdesign/core/TextInput';
+import { Token } from '@astryxdesign/core/Token';
+import { VStack } from '@astryxdesign/core/VStack';
 import { getBudget, intervalLabels, setTransactionExcluded } from '../api/budgets';
 import type { Budget, BudgetDetail, BudgetTransaction } from '../api/budgets';
 import { categoryLabels } from '../api/categories';
@@ -39,7 +39,7 @@ export default function BudgetDetailPanel({ budget, onSummaryChange, onBusyChang
   const [savingId, setSavingId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [view, setView] = useState('counted');
-  const [page, setPage] = useState(0);
+  const [page, setPage] = useState(1);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -75,103 +75,96 @@ export default function BudgetDetailPanel({ budget, onSummaryChange, onBusyChang
     (view === 'all' || (view === 'hidden' ? transaction.excluded : transaction.treatment === 'COUNTED'))
     && (!query || `${transaction.merchantName ?? 'Bank transaction'} ${transaction.accountName}`.toLocaleLowerCase().includes(query)),
   );
-  const currentPage = Math.min(page, Math.max(0, Math.ceil(rows.length / PAGE_SIZE) - 1));
-  const progress = summary.amount > 0 ? Math.min(100, Math.max(0, summary.spent / summary.amount * 100)) : 0;
+  const currentPage = Math.min(page, Math.max(1, Math.ceil(rows.length / PAGE_SIZE)));
+  const visibleRows = rows.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
   const overBudget = summary.remaining < 0;
+  const used = summary.amount > 0 ? summary.spent / summary.amount : 0;
+
+  const name = (t: BudgetTransaction) => t.merchantName?.trim() || 'Bank transaction';
+  const columns = [
+    { key: 'date', header: 'Date', renderCell: (t: BudgetTransaction) => <Text color="secondary">{formatDate(t.date)}</Text> },
+    { key: 'merchant', header: 'Merchant', renderCell: (t: BudgetTransaction) => <Text weight="semibold">{name(t)}</Text> },
+    { key: 'account', header: 'Account', renderCell: (t: BudgetTransaction) => t.accountName },
+    { key: 'category', header: 'Category', renderCell: (t: BudgetTransaction) => categoryLabels[t.category] },
+    { key: 'treatment', header: 'Budget treatment', renderCell: (t: BudgetTransaction) =>
+      <Badge label={treatments[t.treatment]} variant={t.treatment === 'COUNTED' ? 'success' : 'neutral'} /> },
+    { key: 'amount', header: 'Amount', align: 'end' as const, renderCell: (t: BudgetTransaction) =>
+      <Text hasTabularNumbers color={t.amount < 0 ? 'accent' : 'primary'}>
+        {t.amount < 0 ? '+' : t.amount > 0 ? '−' : ''}{formatMoney(Math.abs(t.amount), t.currencyCode)}
+      </Text> },
+    { key: 'action', header: 'Action', align: 'end' as const, renderCell: (t: BudgetTransaction) =>
+      <Button size="sm" variant="ghost" label={savingId === t.id ? 'Saving…' : t.excluded ? 'Restore' : 'Hide'}
+        isDisabled={savingId !== null} tooltip={`${t.excluded ? 'Restore' : 'Hide'} ${name(t)} on ${formatDate(t.date)}`}
+        onClick={() => void toggleExcluded(t)} /> },
+  ];
 
   return (
-    <Stack spacing={3}>
-      <Box>
-        <Typography component="h2" variant="h5">{summary.name}</Typography>
-        <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+    <VStack gap={3}>
+      <VStack gap={0.5}>
+        <Heading level={2}>{summary.name}</Heading>
+        <Text type="supporting" color="secondary">
           {intervalLabels[summary.interval]} · {formatDate(summary.periodStart)}–{formatDate(summary.periodEnd)} · {summary.timeZone}
-        </Typography>
-      </Box>
-      {error && <Alert severity="error">{error} It will retry when new data is available.</Alert>}
-      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, 1fr)' }, gap: 2 }}>
-        {[
-          { label: 'Spending limit', value: summary.amount, color: 'text.primary' },
-          { label: 'Spent this period', value: summary.spent, color: 'text.primary' },
-          { label: overBudget ? 'Over budget' : 'Remaining', value: Math.abs(summary.remaining), color: overBudget ? 'error.main' : 'success.main' },
-        ].map(item => (
-          <Paper key={item.label} variant="outlined" sx={{ p: 3, borderRadius: 2 }}>
-            <Typography variant="body2" color="text.secondary">{item.label}</Typography>
-            <Typography variant="h4" sx={{ mt: 1, color: item.color, fontVariantNumeric: 'tabular-nums', overflowWrap: 'anywhere' }}>
-              {formatMoney(item.value, summary.currencyCode)}
-            </Typography>
-          </Paper>
-        ))}
-      </Box>
-      <Box>
-        <LinearProgress variant="determinate" value={progress} color={overBudget ? 'error' : 'success'}
-          aria-label="Budget used" sx={{ height: 8, borderRadius: 1 }} />
-        <Stack direction="row" spacing={1} useFlexGap sx={{ mt: 2, flexWrap: 'wrap' }}>
-          {summary.accounts.map(account => <Chip key={account.id} size="small" variant="outlined"
-            label={`${account.institutionName ?? 'Linked bank'} · ${account.name}${account.mask ? ` •••• ${account.mask}` : ''}${account.active ? '' : ' (inactive)'}`} />)}
-          {summary.accounts.length === 0 && <Typography variant="body2" color="text.secondary">Edit this budget to select accounts.</Typography>}
-        </Stack>
-      </Box>
-      <Alert severity="info">
-        Only posted money out is counted. Incoming money does not increase your budget.
-        Hide transfers or card payments if they would count the same spending twice.
-      </Alert>
-      <Paper component="section" variant="outlined" aria-label="Budget transactions" aria-busy={isLoading || savingId !== null}
-        sx={{ borderRadius: 2, overflow: 'hidden' }}>
-        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ p: 3, bgcolor: 'action.hover' }}>
-          <TextField label="Search transactions" type="search" size="small" fullWidth value={search}
-            onChange={event => { setSearch(event.target.value); setPage(0); }} />
-          <TextField select label="Show" size="small" value={view} sx={{ minWidth: 200 }}
-            onChange={event => { setView(event.target.value); setPage(0); }}>
-            <MenuItem value="counted">Counted transactions</MenuItem>
-            <MenuItem value="hidden">Hidden ({summary.excludedTransactionCount})</MenuItem>
-            <MenuItem value="all">All posted transactions</MenuItem>
-          </TextField>
-        </Stack>
-        {isLoading ? <Box sx={{ p: 3 }}><Typography role="status" color="text.secondary">Loading posted transactions…</Typography></Box>
-          : detail && rows.length === 0 ? (
-            <Stack spacing={1} sx={{ p: 5, textAlign: 'center' }}>
-              <Typography variant="h6">{view === 'hidden' ? 'No hidden transactions' : 'No matching transactions'}</Typography>
-              <Typography color="text.secondary">Try another view or search. Only the current budget period is shown.</Typography>
-            </Stack>
-          ) : detail && (
-            <>
-              <TableContainer role="region" aria-label="Budget transactions table" tabIndex={0}>
-                <Table aria-label="Posted transactions in this budget" sx={{ minWidth: 880 }}>
-                  <TableHead><TableRow>
-                    <TableCell sortDirection="desc">Date</TableCell><TableCell>Merchant</TableCell><TableCell>Account</TableCell><TableCell>Category</TableCell>
-                    <TableCell>Budget treatment</TableCell><TableCell align="right">Amount</TableCell><TableCell align="right">Action</TableCell>
-                  </TableRow></TableHead>
-                  <TableBody>
-                    {rows.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE).map(transaction => (
-                      <TableRow key={transaction.id} hover>
-                        <TableCell sx={{ whiteSpace: 'nowrap' }}>{formatDate(transaction.date)}</TableCell>
-                        <TableCell component="th" scope="row" sx={{ maxWidth: 240, overflowWrap: 'anywhere' }}>
-                          {transaction.merchantName?.trim() || 'Bank transaction'}
-                        </TableCell>
-                        <TableCell>{transaction.accountName}</TableCell>
-                        <TableCell>{categoryLabels[transaction.category]}</TableCell>
-                        <TableCell><Chip size="small" variant="outlined" label={treatments[transaction.treatment]}
-                          color={transaction.treatment === 'COUNTED' ? 'success' : 'default'} /></TableCell>
-                        <TableCell align="right" sx={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
-                          {transaction.amount < 0 ? '+' : transaction.amount > 0 ? '−' : ''}{formatMoney(Math.abs(transaction.amount), transaction.currencyCode)}
-                        </TableCell>
-                        <TableCell align="right">
-                          <Button size="small" color={transaction.excluded ? 'success' : 'inherit'}
-                            disabled={savingId !== null} onClick={() => void toggleExcluded(transaction)}
-                            aria-label={`${transaction.excluded ? 'Restore' : 'Hide'} ${transaction.merchantName?.trim() || 'bank transaction'} on ${formatDate(transaction.date)} from ${transaction.accountName}`}>
-                            {savingId === transaction.id ? 'Saving…' : transaction.excluded ? 'Restore' : 'Hide'}
-                          </Button>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </TableContainer>
-              <TablePagination component="div" count={rows.length} page={currentPage} rowsPerPage={PAGE_SIZE}
-                rowsPerPageOptions={[PAGE_SIZE]} onPageChange={(_, next) => setPage(next)} />
-            </>
-          )}
-      </Paper>
-    </Stack>
+        </Text>
+      </VStack>
+      {error && <Banner status="error" title={`${error} It will retry when new data is available.`} />}
+      <Card padding={4}>
+        <VStack gap={3}>
+          <Grid columns={{ minWidth: 200, repeat: 'fit' }} gap={3}>
+            {[
+              { label: 'Spending limit', value: summary.amount },
+              { label: 'Spent this period', value: summary.spent },
+              { label: overBudget ? 'Over budget' : 'Remaining', value: Math.abs(summary.remaining), color: overBudget ? 'error' : 'accent' },
+            ].map(item => (
+              <VStack key={item.label} gap={0.5}>
+                <Text type="supporting" color="secondary">{item.label}</Text>
+                <Heading level={3} type="display-3" style={{ fontVariantNumeric: 'tabular-nums', overflowWrap: 'anywhere' }}
+                  color={item.color === 'accent' ? 'accent' : 'primary'}>
+                  {formatMoney(item.value, summary.currencyCode)}
+                </Heading>
+              </VStack>
+            ))}
+          </Grid>
+          <ProgressBar label="Budget used" isLabelHidden value={Math.min(summary.spent, summary.amount)} max={summary.amount || 1}
+            variant={overBudget ? 'error' : used > 0.8 ? 'warning' : 'accent'} />
+          <HStack gap={1} wrap="wrap">
+            {summary.accounts.map(account => <Token key={account.id} size="sm"
+              label={`${account.institutionName ?? 'Linked bank'} · ${account.name}${account.mask ? ` •••• ${account.mask}` : ''}${account.active ? '' : ' (inactive)'}`} />)}
+            {summary.accounts.length === 0 && <Text type="supporting" color="secondary">Edit this budget to select accounts.</Text>}
+          </HStack>
+        </VStack>
+      </Card>
+      <Banner status="info" title="Only posted money out is counted"
+        description="Incoming money does not increase your budget. Hide transfers or card payments if they would count the same spending twice." />
+      <Card padding={0}>
+        <section aria-label="Budget transactions" aria-busy={isLoading || savingId !== null}>
+          <VStack gap={0}>
+            <HStack gap={2} padding={3} wrap="wrap" align="end">
+              <div style={{ flex: '1 1 240px' }}>
+                <TextInput label="Search transactions" isLabelHidden type="search" startIcon="search" placeholder="Search merchant or account"
+                  hasClear value={search} onChange={value => { setSearch(value); setPage(1); }} />
+              </div>
+              <SegmentedControl label="Show" value={view} onChange={value => { setView(value); setPage(1); }}>
+                <SegmentedControlItem value="counted" label="Counted" />
+                <SegmentedControlItem value="hidden" label={`Hidden (${summary.excludedTransactionCount})`} />
+                <SegmentedControlItem value="all" label="All posted" />
+              </SegmentedControl>
+            </HStack>
+            {isLoading ? <VStack padding={3}><Skeleton width="100%" height={160} /></VStack>
+              : detail && rows.length === 0 ? (
+                <EmptyState isCompact headingLevel={3} title={view === 'hidden' ? 'No hidden transactions' : 'No matching transactions'}
+                  description="Try another view or search. Only the current budget period is shown." />
+              ) : detail && (
+                <>
+                  <Table data={visibleRows as unknown as Record<string, unknown>[]} idKey="id" hasHover density="compact"
+                    columns={columns as never} />
+                  {rows.length > PAGE_SIZE && <HStack padding={2} justify="center">
+                    <Pagination page={currentPage} onChange={setPage} totalItems={rows.length} pageSize={PAGE_SIZE} />
+                  </HStack>}
+                </>
+              )}
+          </VStack>
+        </section>
+      </Card>
+    </VStack>
   );
 }

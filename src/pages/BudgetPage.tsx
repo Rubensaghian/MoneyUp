@@ -1,19 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
-import Alert from '@mui/material/Alert';
-import Button from '@mui/material/Button';
-import Container from '@mui/material/Container';
-import Chip from '@mui/material/Chip';
-import Dialog from '@mui/material/Dialog';
-import DialogActions from '@mui/material/DialogActions';
-import DialogContent from '@mui/material/DialogContent';
-import DialogContentText from '@mui/material/DialogContentText';
-import DialogTitle from '@mui/material/DialogTitle';
-import MenuItem from '@mui/material/MenuItem';
-import Paper from '@mui/material/Paper';
-import Stack from '@mui/material/Stack';
-import TextField from '@mui/material/TextField';
-import Typography from '@mui/material/Typography';
-import { Link as RouterLink } from 'react-router-dom';
+import { AlertDialog } from '@astryxdesign/core/AlertDialog';
+import { Badge } from '@astryxdesign/core/Badge';
+import { Banner } from '@astryxdesign/core/Banner';
+import { Button } from '@astryxdesign/core/Button';
+import { Card } from '@astryxdesign/core/Card';
+import { EmptyState } from '@astryxdesign/core/EmptyState';
+import { HStack } from '@astryxdesign/core/HStack';
+import { Selector } from '@astryxdesign/core/Selector';
+import { Skeleton } from '@astryxdesign/core/Skeleton';
+import { VStack } from '@astryxdesign/core/VStack';
+import Page from '../components/Page';
 import { getAccounts } from '../api/accounts';
 import type { BankConnection } from '../api/accounts';
 import { deleteBudget, getBudgets, setDefaultBudget } from '../api/budgets';
@@ -107,70 +103,47 @@ export default function BudgetPage() {
   const busy = isLoading || isDeleting || isChangingTransaction;
 
   return (
-    <Container component="main" maxWidth="lg" sx={{ my: { xs: 4, sm: 6 }, pb: 5 }}>
-      <Stack component="header" direction={{ xs: 'column', sm: 'row' }} spacing={2}
-        sx={{ mb: 3, alignItems: { xs: 'flex-start', sm: 'center' }, justifyContent: 'space-between' }}>
-        <Stack spacing={0.5}>
-          <Typography component="h1" variant="h4" sx={{ fontWeight: 600 }}>Budgets</Typography>
-          <Typography color="text.secondary">Set a limit and choose which accounts count toward it.</Typography>
-        </Stack>
-        <Stack direction="row" spacing={1}>
-          <Button variant="contained" color="success" disabled={busy || !hasAccounts} onClick={() => setEditing('create')}>Create budget</Button>
-        </Stack>
-      </Stack>
-      {error && <Alert severity="error" sx={{ mb: 3 }} action={
-        <Button color="inherit" size="small" disabled={busy} onClick={reloadBudgets}>Retry</Button>
-      }>{error}</Alert>}
-      {isLoading && <Typography role="status" color="text.secondary" sx={{ mb: 3 }}>Loading your budgets…</Typography>}
+    <Page title="Budgets" subtitle="Set a limit and choose which accounts count toward it."
+      actions={<Button label="Create budget" variant="primary" isDisabled={busy || !hasAccounts} onClick={() => setEditing('create')} />}>
+      {error && <Banner status="error" title={error}
+        endContent={<Button label="Retry" size="sm" isDisabled={busy} onClick={reloadBudgets} />} />}
+      {isLoading && budgets.length === 0 && <div role="status" aria-label="Loading your budgets"><Skeleton width="100%" height={240} /></div>}
       {!isLoading && !error && budgets.length === 0 && (
-        <Paper variant="outlined" sx={{ p: { xs: 3, sm: 7 }, borderRadius: 3, textAlign: 'center' }}>
-          <Typography component="h2" variant="h5" sx={{ mb: 1 }}>Your first budget starts here</Typography>
-          <Typography color="text.secondary" sx={{ mb: 3 }}>
-            {hasAccounts ? 'Choose a spending limit and the accounts you want to include.' : 'Connect a bank account, then create a budget for its posted transactions.'}
-          </Typography>
-          {hasAccounts ? <Button variant="contained" color="success" onClick={() => setEditing('create')}>Create a budget</Button>
-            : <Button component={RouterLink} to="/accounts" variant="contained" color="success">Connect a bank</Button>}
-        </Paper>
+        <Card padding={6}>
+          <EmptyState headingLevel={2} title="Your first budget starts here"
+            description={hasAccounts ? 'Choose a spending limit and the accounts you want to include.' : 'Connect a bank account, then create a budget for its posted transactions.'}
+            actions={hasAccounts ? <Button label="Create a budget" variant="primary" onClick={() => setEditing('create')} />
+              : <Button label="Connect a bank" variant="primary" href="/accounts" />} />
+        </Card>
       )}
       {selected && (
-        <Stack spacing={3}>
-          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ alignItems: { sm: 'center' } }}>
-            <TextField select label="Budget" value={selected.id} disabled={busy} fullWidth sx={{ maxWidth: 420 }}
-              onChange={event => setSelectedId(event.target.value)}>
-              {budgets.map(budget => <MenuItem key={budget.id} value={budget.id}>{budget.name}{budget.isDefault ? ' (default)' : ''}</MenuItem>)}
-            </TextField>
-            <Stack direction="row" spacing={1}>
-              {selected.isDefault ? <Chip label="Default" color="success" variant="outlined" sx={{ alignSelf: 'center' }} />
-                : <Button disabled={busy} onClick={() => currentDefault ? setConfirmingDefault(selected) : void makeDefault(selected)}>Make default</Button>}
-              <Button disabled={busy} onClick={() => setEditing(selected)}>Edit budget</Button>
-              <Button color="error" disabled={busy} onClick={() => setDeleting(selected)}>Delete budget</Button>
-            </Stack>
-          </Stack>
+        <VStack gap={3}>
+          <HStack gap={2} align="end" wrap="wrap">
+            <Selector label="Budget" value={selected.id} isDisabled={busy} width={320}
+              options={budgets.map(budget => ({ value: budget.id, label: budget.name + (budget.isDefault ? ' (default)' : '') }))}
+              onChange={value => value && setSelectedId(value)} />
+            <HStack gap={1} align="center" wrap="wrap">
+              {selected.isDefault ? <Badge variant="success" label="Default" />
+                : <Button label="Make default" isDisabled={busy} onClick={() => currentDefault ? setConfirmingDefault(selected) : void makeDefault(selected)} />}
+              <Button label="Edit budget" isDisabled={busy} onClick={() => setEditing(selected)} />
+              <Button label="Delete budget" variant="destructive" isDisabled={busy} onClick={() => setDeleting(selected)} />
+            </HStack>
+          </HStack>
           <BudgetDetailPanel key={`${selected.id}-${reloadVersion}-${detailVersion}`} budget={selected}
             onSummaryChange={updateSummary} onBusyChange={setIsChangingTransaction} />
-        </Stack>
+        </VStack>
       )}
       {editing !== null && <BudgetFormDialog budget={editing === 'create' ? null : editing} connections={connections}
         onClose={() => setEditing(null)} onSaved={handleSaved} />}
-      <Dialog open={deleting !== null} onClose={() => { if (!isDeleting) setDeleting(null); }} aria-labelledby="delete-budget-title">
-        <DialogTitle id="delete-budget-title">Delete {deleting?.name}?</DialogTitle>
-        <DialogContent><DialogContentText>This removes the budget and its hidden-transaction choices. Your bank accounts and transactions stay saved.</DialogContentText></DialogContent>
-        <DialogActions>
-          <Button disabled={isDeleting} onClick={() => setDeleting(null)}>Cancel</Button>
-          <Button color="error" loading={isDeleting} onClick={() => void handleDelete()}>Delete budget</Button>
-        </DialogActions>
-      </Dialog>
-      <Dialog open={confirmingDefault !== null} onClose={() => setConfirmingDefault(null)} aria-labelledby="default-budget-title">
-        <DialogTitle id="default-budget-title">Replace your default budget?</DialogTitle>
-        <DialogContent><DialogContentText>
-          {currentDefault?.name} is your default budget. Make {confirmingDefault?.name} the default instead?
-        </DialogContentText></DialogContent>
-        <DialogActions>
-          <Button onClick={() => setConfirmingDefault(null)}>Cancel</Button>
-          <Button onClick={() => confirmingDefault && void makeDefault(confirmingDefault)}>Replace default</Button>
-        </DialogActions>
-      </Dialog>
+      <AlertDialog isOpen={deleting !== null} onOpenChange={open => { if (!open && !isDeleting) setDeleting(null); }}
+        title={`Delete ${deleting?.name ?? 'budget'}?`}
+        description="This removes the budget and its hidden-transaction choices. Your bank accounts and transactions stay saved."
+        actionLabel="Delete budget" actionVariant="destructive" isActionLoading={isDeleting} onAction={() => void handleDelete()} />
+      <AlertDialog isOpen={confirmingDefault !== null} onOpenChange={open => { if (!open) setConfirmingDefault(null); }}
+        title="Replace your default budget?"
+        description={`${currentDefault?.name} is your default budget. Make ${confirmingDefault?.name} the default instead?`}
+        actionLabel="Replace default" onAction={() => confirmingDefault && void makeDefault(confirmingDefault)} />
       <AutoRefreshPrompt onRefresh={reloadBudgets} />
-    </Container>
+    </Page>
   );
 }
