@@ -51,7 +51,10 @@ export default function CashFlowPage() {
 function CashFlowView({ flow, currencies, onCurrency }: { flow: CashFlow; currencies: string[]; onCurrency: (c: string) => void }) {
     const { currencyCode: code, months } = flow;
     const rows = months.map(m => ({ ...m, net: m.moneyIn - m.moneyOut }));
-    const completed = rows.slice(0, -1); // the current month is still going, so it would skew the average
+    // Skip the current month (still going) and the empty months before the first activity, which would pull the average to zero.
+    const full = rows.slice(0, -1);
+    const firstActive = full.findIndex(m => m.moneyIn || m.moneyOut);
+    const completed = firstActive < 0 ? [] : full.slice(firstActive);
     const average = completed.length ? completed.reduce((sum, m) => sum + m.net, 0) / completed.length : 0;
     const current = rows[rows.length - 1];
     const max = Math.max(1, ...rows.flatMap(m => [m.moneyIn, m.moneyOut]));
@@ -84,7 +87,7 @@ function CashFlowView({ flow, currencies, onCurrency }: { flow: CashFlow; curren
             </HStack>
 
             <Card padding={4}><VStack gap={2}>
-                <Heading level={2}>Last 12 months</Heading>
+                <Heading level={2}>Last {months.length} months</Heading>
                 {/* Decorative: the table below has the same numbers. */}
                 <div aria-hidden="true" style={{ display: 'flex', gap: 6, alignItems: 'flex-end', height: 180 }}>
                     {rows.map(m => (
