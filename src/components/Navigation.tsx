@@ -48,10 +48,10 @@ export default function Navigation() {
   return (
     <>
       <TopNav label="Main navigation"
-        heading={<RouterLink to="/" aria-label="MoneyUp home" style={{ textDecoration: 'none', color: 'inherit' }}>
+        heading={<RouterLink to="/" aria-label="Plata Up home" style={{ textDecoration: 'none', color: 'inherit' }}>
           <HStack gap={1.5} align="center">
-            <Avatar name="M" shape="rounded" size="sm" tooltip={false} />
-            <Text weight="bold" size="lg">MoneyUp</Text>
+            <Avatar name="P" shape="rounded" size="sm" tooltip={false} />
+            <Text weight="bold" size="lg">Plata Up</Text>
           </HStack>
         </RouterLink>}
         startContent={user && <div className="nav-desktop">
