@@ -20,6 +20,7 @@ import { changePassword, confirmEmailChange, deleteAccount, getProfile, removePi
   uploadPicture } from '../api/profile';
 import { getMfaStatus } from '../api/mfa';
 import type { Profile } from '../api/profile';
+import { USERNAME_HELP, validateUsername } from '../utils/username';
 
 export default function ProfilePage() {
   const { refreshSession } = useAuth();
@@ -61,6 +62,8 @@ export default function ProfilePage() {
 
   const saveDetails = (event: FormEvent) => {
     event.preventDefault();
+    const invalid = validateUsername(form.username);
+    if (invalid) { setError(invalid); return; }
     void run(async () => {
       // With two-step on, a new email has to be confirmed by a code sent to it.
       const confirmFirst = form.email.toLowerCase() !== profile?.email && (await getMfaStatus()).enabled;
@@ -152,7 +155,7 @@ export default function ProfilePage() {
           <form onSubmit={saveDetails}>
             <VStack gap={2}>
               <Heading level={2}>Account details</Heading>
-              <TextInput label="Username" value={form.username} onChange={username => setForm({ ...form, username })} />
+              <TextInput label="Username" description={USERNAME_HELP} value={form.username} onChange={username => setForm({ ...form, username })} />
               <TextInput label="Email" type="email" value={form.email} onChange={email => setForm({ ...form, email })} />
               <div><Button label="Save details" type="submit" variant="primary" isLoading={busy} /></div>
             </VStack>

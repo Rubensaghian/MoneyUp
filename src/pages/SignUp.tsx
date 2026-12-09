@@ -9,6 +9,7 @@ import { VStack } from '@astryxdesign/core/VStack';
 import { useNavigate } from 'react-router-dom';
 import AuthCard from '../components/AuthCard';
 import { useAuth } from '../auth/AuthContext';
+import { USERNAME_HELP, validateUsername } from '../utils/username';
 
 export default function SignUp() {
   const navigate = useNavigate();
@@ -28,8 +29,7 @@ export default function SignUp() {
       email: !email || !/\S+@\S+\.\S+/.test(email) ? 'Please enter a valid email address.' : '',
       password: !password || password.length < 8 ? 'Password must be at least 8 characters long.'
         : new TextEncoder().encode(password).length > 72 ? 'Password is too long.' : '',
-      username: !username.trim() || username.length < 3 || username.length > 20
-        ? 'User name must be between 3 and 20 characters long.' : '',
+      username: validateUsername(username),
     };
     setErrors(next);
     return !next.email && !next.password && !next.username;
@@ -68,7 +68,7 @@ export default function SignUp() {
         <VStack gap={3}>
           <Heading level={1}>Create your account</Heading>
           {submitError && <Banner status="error" title={submitError} />}
-          <TextInput label="Username" autoComplete="username" hasAutoFocus description="3 to 20 characters." {...field('username')} />
+          <TextInput label="Username" autoComplete="username" hasAutoFocus description={USERNAME_HELP} {...field('username')} />
           <TextInput label="Email" type="email" autoComplete="email" placeholder="you@example.com" {...field('email')} />
           <TextInput label="Password" type="password" autoComplete="new-password" description="At least 8 characters." {...field('password')} />
           <Button label="Sign up" type="submit" variant="primary" width="100%" isLoading={isSubmitting} />
