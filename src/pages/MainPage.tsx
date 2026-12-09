@@ -9,6 +9,7 @@ import { Heading } from '@astryxdesign/core/Heading';
 import { HStack } from '@astryxdesign/core/HStack';
 import { List, ListItem } from '@astryxdesign/core/List';
 import { ProgressBar } from '@astryxdesign/core/ProgressBar';
+import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
 import { Skeleton } from '@astryxdesign/core/Skeleton';
 import { Text } from '@astryxdesign/core/Text';
 import { VStack } from '@astryxdesign/core/VStack';
@@ -21,11 +22,13 @@ import type { TransactionCategory } from '../api/categories';
 import { getNetWorthHistory } from '../api/history';
 import type { NetWorthPoint } from '../api/history';
 import { getTransactions } from '../api/transactions';
-import Sparkline from '../components/Sparkline';
+import TrendChart from '../components/TrendChart';
 import { pace } from '../utils/budgetPace';
 import { formatDate, formatMoney, netTone, toneStyle } from '../utils/format';
 
 type Recent = { id: string; merchant: string; account: string; date: string; amount: number; currency: string | null; category: TransactionCategory };
+
+const RANGES = { '1M': 30, '3M': 90, '1Y': 365 };
 
 // Plaid reports owed balances on credit/loan accounts as positive numbers.
 const isLiability = (a: BankAccount) => a.type === 'credit' || a.type === 'loan';
@@ -39,6 +42,7 @@ export default function MainPage() {
     const [budgets, setBudgets] = useState<Budget[] | null>(null);
     const [recent, setRecent] = useState<Recent[] | null>(null);
     const [netWorth, setNetWorth] = useState<NetWorthPoint[] | null>(null);
+    const [range, setRange] = useState<keyof typeof RANGES>('3M');
     // One error per section, so a single failing endpoint no longer blanks the page.
     const [errors, setErrors] = useState<{ accounts?: string; budgets?: string; recent?: string }>({});
     const [reloadVersion, setReloadVersion] = useState(0);
@@ -81,10 +85,10 @@ export default function MainPage() {
     const netNow = assets - liabilities;
     const points = (netWorth ?? []).filter(p => p.currencyCode === currency);
     const netOf = (p: NetWorthPoint) => p.assets - p.liabilities;
-    // Compare with the latest day on or before 30 days ago, or the oldest day recorded so far.
-    const cutoff = new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10);
-    const reference = [...points].reverse().find(p => p.day <= cutoff) ?? points[0];
-    const change = points.length >= 2 ? netNow - netOf(reference) : null;
+    // The change is measured from the first day shown, so the number and the chart always agree.
+    const cutoff = new Date(Date.now() - RANGES[range] * 86_400_000).toISOString().slice(0, 10);
+    const visible = points.filter(p => p.day >= cutoff);
+    const change = visible.length >= 2 ? netNow - netOf(visible[0]) : null;
     const topBudgets = [...(budgets ?? [])]
         .sort((a, b) => b.spent / b.amount - a.spent / a.amount)
         .slice(0, 4);
@@ -124,7 +128,6 @@ export default function MainPage() {
                 )}
 
                 <Card padding={5}>
-                    <HStack gap={6} wrap="wrap" align="center" justify="between">
                     <VStack gap={3}>
                         <Text type="supporting" color="secondary">Net worth</Text>
                         {errors.accounts
@@ -142,23 +145,27 @@ export default function MainPage() {
                                 <Text weight="semibold" hasTabularNumbers>{formatMoney(liabilities, currency)}</Text>
                             </VStack>
                         </HStack>
+                        {accounts && accounts.length > 0 && netWorth !== null && (points.length < 2
+                            ? <Text type="supporting" color="secondary">Tracking started. Your net worth trend appears as daily history builds.</Text>
+                            : <VStack gap={2}>
+                                <HStack gap={2} wrap="wrap" align="center" justify="between">
+                                    {change === null
+                                        ? <Text type="supporting" color="secondary">Not enough history in this range yet.</Text>
+                                        : <Text weight="semibold" hasTabularNumbers style={toneStyle(netTone(change))}>
+                                            {change > 0 ? '+' : change < 0 ? '−' : ''}{formatMoney(Math.abs(change), currency)} since {formatDate(visible[0].day)}
+                                        </Text>}
+                                    <SegmentedControl label="Net worth range" value={range} onChange={value => setRange(value as keyof typeof RANGES)}>
+                                        {Object.keys(RANGES).map(key => <SegmentedControlItem key={key} value={key} label={key} />)}
+                                    </SegmentedControl>
+                                </HStack>
+                                {change !== null && <TrendChart points={visible.map(p => ({ at: Date.parse(p.day), value: netOf(p) }))}
+                                    label={`Net worth since ${formatDate(visible[0].day)}`}
+                                    color={change > 0 ? 'var(--color-text-success)' : change < 0 ? 'var(--color-text-error)' : 'currentColor'}
+                                    formatValue={value => formatMoney(value, currency)} formatAt={at => formatDate(new Date(at).toISOString().slice(0, 10))} />}
+                                {/* History stores totals, so linking or removing an account moves the number without any spending. */}
+                                <Text type="supporting" color="secondary">Adding or removing an account changes this.</Text>
+                            </VStack>)}
                     </VStack>
-                    {accounts && accounts.length > 0 && netWorth !== null && (
-                        <VStack gap={1} style={{ flex: '1 1 260px', maxWidth: 420 }}>
-                            {change === null
-                                ? <Text type="supporting" color="secondary">Tracking started. Your net worth trend appears as daily history builds.</Text>
-                                : <>
-                                    <Text weight="semibold" hasTabularNumbers style={toneStyle(netTone(change))}>
-                                        {change > 0 ? '+' : change < 0 ? '−' : ''}{formatMoney(Math.abs(change), currency)} since {formatDate(reference.day)}
-                                    </Text>
-                                    <Sparkline points={points.map(p => ({ at: Date.parse(p.day), value: netOf(p) }))} label={`Net worth since ${formatDate(points[0].day)}`}
-                                        color={change > 0 ? 'var(--color-text-success)' : change < 0 ? 'var(--color-text-error)' : 'currentColor'} />
-                                    {/* History stores totals, so linking or removing an account moves the number without any spending. */}
-                                    <Text type="supporting" color="secondary">Adding or removing an account changes this.</Text>
-                                </>}
-                        </VStack>
-                    )}
-                    </HStack>
                 </Card>
 
                 {errors.budgets && <Banner status="error" title={errors.budgets} endContent={retry('budgets')} />}

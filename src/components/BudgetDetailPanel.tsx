@@ -139,7 +139,6 @@ export default function BudgetDetailPanel({ budget, onSummaryChange, onBusyChang
           </HStack>
         </VStack>
       </Card>
-      <BudgetHistory budgetId={budget.id} interval={summary.interval} />
       <Banner status="info" title="Only posted money out is counted"
         description="Incoming money does not increase your budget. Hide transfers or card payments if they would count the same spending twice." />
       <Card padding={0}>
@@ -172,6 +171,7 @@ export default function BudgetDetailPanel({ budget, onSummaryChange, onBusyChang
           </VStack>
         </section>
       </Card>
+      <BudgetHistory budgetId={budget.id} interval={summary.interval} />
     </VStack>
   );
 }
