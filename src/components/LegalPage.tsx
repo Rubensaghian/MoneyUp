@@ -1,4 +1,3 @@
-import { Banner } from '@astryxdesign/core/Banner';
 import { Heading } from '@astryxdesign/core/Heading';
 import { Text } from '@astryxdesign/core/Text';
 import { VStack } from '@astryxdesign/core/VStack';
@@ -10,7 +9,6 @@ export type LegalSection = { heading: string; body: string[] };
 export default function LegalPage({ title, updated, sections }: { title: string; updated: string; sections: LegalSection[] }) {
   return (
     <Page title={title} subtitle={`Last updated ${updated}`} width={760}>
-      <Banner status="warning" title="Draft: not yet reviewed by a lawyer. Fill in the [bracketed] items before launch." />
       {sections.map((s, i) => (
         <VStack key={s.heading} gap={1} as="section">
           <Heading level={2}>{`${i + 1}. ${s.heading}`}</Heading>

@@ -3,12 +3,12 @@ import type { LegalSection } from '../components/LegalPage';
 
 const sections: LegalSection[] = [
   { heading: 'Who we are', body: [
-    'Plata Up ("we", "us") is operated by [COMPANY LEGAL NAME]. Plata Up helps you see your accounts, transactions and budgets in one place. Questions about this policy: [CONTACT EMAIL].'] },
+    'Plata Up ("we", "us") is operated by Ruben Ramirez, doing business as Plata Up, in California. Plata Up helps you see your accounts, transactions and budgets in one place. Questions about this policy: rubensaghian@gmail.com.'] },
   { heading: 'What we collect', body: [
     'Account details: your username, email address and a hashed password (we never store your password itself), plus an optional profile picture and your notification and two-step sign-in settings.',
     'Bank data: when you connect a bank, we receive account names, types, balances and transactions (merchant, amount, date and category) through Plaid. We never see or store your bank login; you enter it with Plaid.',
     'Information you add: manual accounts, budgets and any category changes you make.',
-    'Technical data: a session cookie that keeps you signed in, and the standard request logs our hosting providers keep (such as IP address and time of request), used for security and debugging. [CONFIRM against hosting logs.]'] },
+    'Technical data: a session cookie that keeps you signed in, and and standard request logs (such as IP address and time of request) that our hosting providers may keep for security and debugging.'] },
   { heading: 'How we use it', body: [
     'To provide the service: show your accounts, transactions, budgets and cash flow, sign you in, send emails you ask for (password reset, verification codes, budget notifications), and keep the service secure.',
     'We do not sell your personal information, we do not share it for advertising, and we do not use your bank data to train advertising or marketing models.'] },
@@ -18,9 +18,9 @@ const sections: LegalSection[] = [
   { heading: 'Cookies', body: [
     'We use one first-party cookie, SESSION, that keeps you signed in. It is strictly necessary for the service. We do not use advertising or analytics cookies.'] },
   { heading: 'How long we keep it', body: [
-    'We keep your data while your account is open. You can disconnect a bank at any time, which revokes our access at Plaid and deletes that connection with its accounts and transactions. You can delete your account from Profile; that removes your account and its data. [CONFIRM: backup retention period and any data we must keep by law.]'] },
+    'We keep your data while your account is open. You can disconnect a bank at any time, which revokes our access at Plaid and deletes that connection with its accounts and transactions. You can delete your account from Profile; that removes your account and its data. We do not currently keep separate backups. If we add them, deleted data will be removed from backups within 35 days.'] },
   { heading: 'Your choices and rights', body: [
-    'You can view and correct your information in the app, disconnect banks, and delete your account. Depending on where you live (for example California), you may also have the right to know what we hold, to get a copy, to correct or delete it, and not to be discriminated against for using these rights. Email [CONTACT EMAIL] and we will respond within the time the law requires.'] },
+    'You can view and correct your information in the app, disconnect banks, and delete your account. Depending on where you live (for example California), you may also have the right to know what we hold, to get a copy, to correct or delete it, and not to be discriminated against for using these rights. Email rubensaghian@gmail.com and we will respond within the time the law requires.'] },
   { heading: 'Security', body: [
     'Passwords are hashed, connections use HTTPS, session cookies are HTTP-only, and you can turn on two-step sign-in. No system is perfectly secure. If a breach affects you, we will notify you as the law requires.'] },
   { heading: 'Children', body: ['Plata Up is not for anyone under 18, and we do not knowingly collect information from them.'] },
@@ -28,5 +28,5 @@ const sections: LegalSection[] = [
 ];
 
 export default function PrivacyPage() {
-  return <LegalPage title="Privacy Policy" updated="[DATE]" sections={sections} />;
+  return <LegalPage title="Privacy Policy" updated="December 8, 2026" sections={sections} />;
 }

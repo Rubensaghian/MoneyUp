@@ -17,12 +17,12 @@ const sections: LegalSection[] = [
   { heading: 'Ending your account', body: [
     'You can delete your account any time from Profile. We may suspend or end accounts that break these Terms or put the service at risk.'] },
   { heading: 'No warranty and limits on liability', body: [
-    'Plata Up is provided "as is" and "as available", without warranties of any kind, to the fullest extent the law allows. To that extent, we are not liable for indirect or consequential losses, or for losses from decisions you make using Plata Up, and our total liability is limited to [AMOUNT / what you paid us in the last 12 months]. Some places do not allow these limits, so they may not apply to you. [LAWYER: review, including any arbitration or class-action waiver.]'] },
+    'Plata Up is provided "as is" and "as available", without warranties of any kind, to the fullest extent the law allows. To that extent, we are not liable for indirect or consequential losses, or for losses from decisions you make using Plata Up, and our total liability is limited to the greater of $100 or what you paid us in the last 12 months. Some places do not allow these limits, so they may not apply to you.'] },
   { heading: 'Changes and governing law', body: [
-    'We may update these Terms; if the change is material we will tell you, and continued use means you accept it. These Terms are governed by the laws of [STATE], without regard to conflict-of-law rules.'] },
-  { heading: 'Contact', body: ['[COMPANY LEGAL NAME], [CONTACT EMAIL].'] },
+    'We may update these Terms; if the change is material we will tell you, and continued use means you accept it. These Terms are governed by the laws of the State of California, without regard to conflict-of-law rules.'] },
+  { heading: 'Contact', body: ['Ruben Ramirez, doing business as Plata Up, rubensaghian@gmail.com.'] },
 ];
 
 export default function TermsPage() {
-  return <LegalPage title="Terms of Service" updated="[DATE]" sections={sections} />;
+  return <LegalPage title="Terms of Service" updated="December 8, 2026" sections={sections} />;
 }
