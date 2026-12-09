@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
+import { Badge } from '@astryxdesign/core/Badge';
 import { Banner } from '@astryxdesign/core/Banner';
+import { Button } from '@astryxdesign/core/Button';
 import { Card } from '@astryxdesign/core/Card';
 import { Grid } from '@astryxdesign/core/Grid';
 import { Heading } from '@astryxdesign/core/Heading';
@@ -24,37 +26,53 @@ type Recent = { id: string; merchant: string; account: string; date: string; amo
 // Plaid reports owed balances on credit/loan accounts as positive numbers.
 const isLiability = (a: BankAccount) => a.type === 'credit' || a.type === 'loan';
 
+// shortcut: pace assumes spending is even across the period and ignores timezones, add per-budget timezone if it misleads near period edges.
+function pace(b: Budget): { label: string; variant: 'success' | 'warning' | 'error' } {
+    if (b.spent > b.amount) return { label: 'Over budget', variant: 'error' };
+    const start = Date.parse(`${b.periodStart}T00:00:00Z`);
+    const end = Date.parse(`${b.periodEnd}T00:00:00Z`) + 86_400_000;
+    const elapsed = Math.min(Math.max((Date.now() - start) / (end - start), 0), 1);
+    return b.spent / b.amount > elapsed + 0.1 ? { label: 'Ahead of pace', variant: 'warning' } : { label: 'On track', variant: 'success' };
+}
+
 function SectionLink({ to, children }: { to: string; children: string }) {
     return <RouterLink to={to}><Text type="supporting" color="accent">{children}</Text></RouterLink>;
 }
 
 export default function MainPage() {
     const [accounts, setAccounts] = useState<BankAccount[] | null>(null);
-    const [budgets, setBudgets] = useState<Budget[]>([]);
-    const [recent, setRecent] = useState<Recent[]>([]);
-    const [error, setError] = useState('');
+    const [budgets, setBudgets] = useState<Budget[] | null>(null);
+    const [recent, setRecent] = useState<Recent[] | null>(null);
+    // One error per section, so a single failing endpoint no longer blanks the page.
+    const [errors, setErrors] = useState<{ accounts?: string; budgets?: string; recent?: string }>({});
+    const [reloadVersion, setReloadVersion] = useState(0);
 
     useEffect(() => {
         const controller = new AbortController();
         const { signal } = controller;
-        Promise.all([getAccounts(signal), getBudgets(signal), getTransactions(signal)])
-            .then(([connections, budgetList, byAccount]) => {
+        const message = (r: PromiseRejectedResult, fallback: string) => r.reason instanceof Error ? r.reason.message : fallback;
+        Promise.allSettled([getAccounts(signal), getBudgets(signal), getTransactions(signal)])
+            .then(([a, b, t]) => {
                 if (signal.aborted) return;
-                setAccounts(connections.flatMap(c => c.accounts));
-                setBudgets(budgetList);
-                setRecent(byAccount
-                    .flatMap(a => a.transactions.map(t => ({
-                        id: t.id, merchant: t.merchantName ?? 'Transaction', account: a.name,
-                        date: t.date, amount: t.amount, currency: t.currencyCode, category: t.category,
-                    })))
-                    .sort((x, y) => y.date.localeCompare(x.date))
-                    .slice(0, 8));
-            })
-            .catch(e => {
-                if (!signal.aborted) setError(e instanceof Error ? e.message : 'Could not load your overview.');
+                const next: typeof errors = {};
+                if (a.status === 'fulfilled') setAccounts(a.value.flatMap(c => c.accounts)); else next.accounts = message(a, 'Could not load your accounts.');
+                if (b.status === 'fulfilled') setBudgets(b.value); else next.budgets = message(b, 'Could not load your budgets.');
+                if (t.status === 'fulfilled') {
+                    setRecent(t.value
+                        .flatMap(acc => acc.transactions.map(tx => ({
+                            id: tx.id, merchant: tx.merchantName ?? 'Transaction', account: acc.name,
+                            date: tx.date, amount: tx.amount, currency: tx.currencyCode, category: tx.category,
+                        })))
+                        .sort((x, y) => y.date.localeCompare(x.date))
+                        .slice(0, 8));
+                } else next.recent = message(t, 'Could not load your recent activity.');
+                setErrors(next);
             });
         return () => controller.abort();
-    }, []);
+    }, [reloadVersion]);
+
+    const retry = (key: keyof typeof errors) => (
+        <Button size="sm" label="Retry" onClick={() => { setErrors(e => ({ ...e, [key]: undefined })); setReloadVersion(v => v + 1); }} />);
 
     const priced = (accounts ?? []).filter(a => a.currentBalance !== null);
     // shortcut: sums in the first account's currency only, add conversion if mixed currencies matter.
@@ -62,22 +80,52 @@ export default function MainPage() {
     const same = priced.filter(a => (a.currencyCode ?? currency) === currency);
     const assets = same.filter(a => !isLiability(a)).reduce((s, a) => s + a.currentBalance!, 0);
     const liabilities = same.filter(isLiability).reduce((s, a) => s + a.currentBalance!, 0);
-    const topBudgets = [...budgets]
+    const topBudgets = [...(budgets ?? [])]
         .sort((a, b) => b.spent / b.amount - a.spent / a.amount)
         .slice(0, 4);
+    const attention = topBudgets.filter(b => b.spent / b.amount > 0.8);
+    const steps = accounts && budgets && recent ? [
+        { label: 'Connect a bank', description: 'Link an account to pull in balances and transactions.', done: accounts.length > 0, to: '/accounts' },
+        { label: 'Set a budget', description: 'Pick a monthly limit and track what is left.', done: budgets.length > 0, to: '/budget' },
+        { label: 'Review your transactions', description: 'Check categories so budgets stay accurate.', done: recent.length > 0, to: '/transactions' },
+    ] : [];
 
     return (
         <main style={{ maxWidth: 1200, margin: '0 auto', padding: '32px 16px 48px' }}>
             <VStack gap={4}>
                 <Heading level={1}>Home</Heading>
-                {error && <Banner status="error" title={error} />}
+                {attention.map(b => (
+                    <Banner key={b.id} status={b.spent > b.amount ? 'error' : 'warning'}
+                        title={b.spent > b.amount
+                            ? `${b.name} is over budget by ${formatMoney(b.spent - b.amount, b.currencyCode)}`
+                            : `${b.name} is at ${Math.round(b.spent / b.amount * 100)}% — ${formatMoney(b.remaining, b.currencyCode)} left`}
+                        endContent={<Button size="sm" label="View budget" href="/budget" />} />
+                ))}
+
+                {steps.some(x => !x.done) && (
+                    <Card padding={4}>
+                        <VStack gap={2}>
+                            <Heading level={2}>Get started</Heading>
+                            <List hasDividers>
+                                {steps.map(x => (
+                                    <ListItem key={x.label} label={x.label} description={x.description}
+                                        endContent={x.done
+                                            ? <Badge variant="success" label="Done" />
+                                            : <Button size="sm" label="Start" href={x.to} />} />
+                                ))}
+                            </List>
+                        </VStack>
+                    </Card>
+                )}
 
                 <Card padding={5}>
                     <VStack gap={3}>
                         <Text type="supporting" color="secondary">Net worth</Text>
-                        {accounts === null && !error
-                            ? <Skeleton width={240} height={48} />
-                            : <Heading level={2} type="display-2">{formatMoney(assets - liabilities, currency)}</Heading>}
+                        {errors.accounts
+                            ? <Banner status="error" title={errors.accounts} endContent={retry('accounts')} />
+                            : accounts === null
+                                ? <Skeleton width={240} height={48} />
+                                : <Heading level={2} type="display-2">{formatMoney(assets - liabilities, currency)}</Heading>}
                         <HStack gap={6}>
                             <VStack gap={0.5}>
                                 <Text type="supporting" color="secondary">Assets</Text>
@@ -97,7 +145,9 @@ export default function MainPage() {
                             <Heading level={2}>Accounts</Heading>
                             <SectionLink to="/accounts">Manage</SectionLink>
                         </HStack>
-                        {accounts?.length === 0
+                        {errors.accounts
+                            ? <Banner status="error" title={errors.accounts} endContent={retry('accounts')} />
+                            : accounts?.length === 0
                             ? <Card><VStack gap={1}>
                                 <Text weight="semibold">No accounts connected</Text>
                                 <SectionLink to="/accounts">Connect a bank</SectionLink>
@@ -119,17 +169,25 @@ export default function MainPage() {
                             <Heading level={2}>Recent activity</Heading>
                             <SectionLink to="/transactions">View all</SectionLink>
                         </HStack>
-                        <List hasDividers>
-                            {recent.map(t => (
+                        {errors.recent
+                            ? <Banner status="error" title={errors.recent} endContent={retry('recent')} />
+                            : recent?.length === 0
+                            ? <Card><VStack gap={1}>
+                                <Text weight="semibold">No transactions yet</Text>
+                                <Text type="supporting" color="secondary">They appear here once your bank syncs.</Text>
+                            </VStack></Card>
+                            : <List hasDividers>
+                            {(recent ?? []).map(t => (
                                 <ListItem key={t.id} label={t.merchant} description={`${t.account} · ${categoryLabels[t.category]} · ${formatDate(t.date)}`}
                                     endContent={<Text hasTabularNumbers color={t.amount < 0 ? 'accent' : 'primary'}>
                                         {t.amount < 0 ? '+' : ''}{formatMoney(Math.abs(t.amount), t.currency)}
                                     </Text>} />
                             ))}
-                        </List>
+                        </List>}
                     </VStack>
                 </Grid>
 
+                {errors.budgets && <Banner status="error" title={errors.budgets} endContent={retry('budgets')} />}
                 {topBudgets.length > 0 && (
                     <VStack gap={2}>
                         <HStack justify="between">
@@ -140,12 +198,15 @@ export default function MainPage() {
                             {topBudgets.map(b => (
                                 <Card key={b.id}>
                                     <VStack gap={1.5}>
-                                        <Text weight="semibold">{b.name}</Text>
+                                        <HStack justify="between" align="center">
+                                            <Text weight="semibold">{b.name}</Text>
+                                            {(() => { const p = pace(b); return <Badge variant={p.variant} label={p.label} />; })()}
+                                        </HStack>
                                         <ProgressBar label={`${b.name} spent`} isLabelHidden
                                             value={Math.min(b.spent, b.amount)} max={b.amount}
                                             variant={b.spent > b.amount ? 'error' : b.spent / b.amount > 0.8 ? 'warning' : 'accent'} />
                                         <Text type="supporting" color="secondary">
-                                            {formatMoney(b.spent, b.currencyCode)} of {formatMoney(b.amount, b.currencyCode)}
+                                            {formatMoney(b.spent, b.currencyCode)} of {formatMoney(b.amount, b.currencyCode)} · {formatMoney(Math.max(b.remaining, 0), b.currencyCode)} left
                                         </Text>
                                     </VStack>
                                 </Card>
