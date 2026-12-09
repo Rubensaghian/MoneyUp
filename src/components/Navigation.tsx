@@ -17,7 +17,6 @@ const pages = [
   { to: '/transactions', label: 'Transactions' },
   { to: '/budget', label: 'Budgets' },
   { to: '/cashflow', label: 'Cash flow' },
-  { to: '/settings', label: 'Settings' },
 ];
 
 export default function Navigation() {
@@ -42,6 +41,7 @@ export default function Navigation() {
 
   const account = [
     { label: 'Profile', onClick: () => navigate('/profile') },
+    { label: 'Settings', onClick: () => navigate('/settings') },
     { label: isSigningOut ? 'Logging out…' : 'Log out', isDisabled: isSigningOut, onClick: () => void handleLogout() },
   ];
 

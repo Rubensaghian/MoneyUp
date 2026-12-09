@@ -1,7 +1,10 @@
 import React from 'react';
 import { LinkProvider } from '@astryxdesign/core/Link';
 
+import { Theme } from '@astryxdesign/core/theme';
 import {BrowserRouter, Routes, Route} from 'react-router-dom';
+import { themes, defaultThemeSlug } from './astryx-themes';
+import { useThemeMode } from './themeMode';
 import AuthProvider from './auth/AuthProvider';
 import RequireAuth from './auth/RequireAuth';
 import RouterLink from './components/RouterLink';
@@ -19,6 +22,7 @@ import Login from "./pages/Login.tsx";
 
 const App: React.FC = () => {
     return (
+    <Theme theme={themes[defaultThemeSlug]} mode={useThemeMode()}>
     <BrowserRouter>
       <AuthProvider>
         <LinkProvider component={RouterLink}>
@@ -40,6 +44,7 @@ const App: React.FC = () => {
         </LinkProvider>
       </AuthProvider>
     </BrowserRouter>
+    </Theme>
     )
 }
 
