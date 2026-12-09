@@ -8,7 +8,7 @@ const sections: LegalSection[] = [
     'Account details: your username, email address and a hashed password (we never store your password itself), plus an optional profile picture and your notification and two-step sign-in settings.',
     'Bank data: when you connect a bank, we receive account names, types, balances and transactions (merchant, amount, date and category) through Plaid. We never see or store your bank login; you enter it with Plaid.',
     'Information you add: manual accounts, budgets and any category changes you make.',
-    'Technical data: a session cookie that keeps you signed in, and and standard request logs (such as IP address and time of request) that our hosting providers may keep for security and debugging.'] },
+    'Technical data: a session cookie that keeps you signed in, and standard request logs (such as IP address and time of request) that our hosting providers may keep for security and debugging.'] },
   { heading: 'How we use it', body: [
     'To provide the service: show your accounts, transactions, budgets and cash flow, sign you in, send emails you ask for (password reset, verification codes, budget notifications), and keep the service secure.',
     'We do not sell your personal information, we do not share it for advertising, and we do not use your bank data to train advertising or marketing models.'] },
