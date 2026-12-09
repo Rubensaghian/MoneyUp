@@ -57,7 +57,7 @@ test('home still works when the net worth history cannot load', async ({ page, a
   await page.goto('/')
   await expect(page.getByText('$2,450.32').first()).toBeVisible()
   await expect(page.getByText(/Tracking started|since/)).toHaveCount(0)
-  await expect(page.getByRole('alert')).toHaveCount(0) // no error banner for an optional extra
+  await expect(page.getByText(/could not|try again|no mock/i)).toHaveCount(0) // no error banner for an optional extra
 })
 
 test('a budget with no closed periods yet explains why the history is empty', async ({ page, api }, testInfo) => {

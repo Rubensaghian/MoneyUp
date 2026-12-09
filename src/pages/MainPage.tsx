@@ -153,6 +153,8 @@ export default function MainPage() {
                                     </Text>
                                     <Sparkline points={points.map(p => ({ at: Date.parse(p.day), value: netOf(p) }))} label={`Net worth since ${formatDate(points[0].day)}`}
                                         color={change > 0 ? 'var(--color-text-success)' : change < 0 ? 'var(--color-text-error)' : 'currentColor'} />
+                                    {/* History stores totals, so linking or removing an account moves the number without any spending. */}
+                                    <Text type="supporting" color="secondary">Adding or removing an account changes this.</Text>
                                 </>}
                         </VStack>
                     )}
