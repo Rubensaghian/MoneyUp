@@ -131,6 +131,36 @@ export default function MainPage() {
                     </VStack>
                 </Card>
 
+                {errors.budgets && <Banner status="error" title={errors.budgets} endContent={retry('budgets')} />}
+                {topBudgets.length > 0 && (
+                    <VStack gap={2}>
+                        <HStack justify="between">
+                            <Heading level={2}>Budgets</Heading>
+                            <SectionLink to="/budget">View all</SectionLink>
+                        </HStack>
+                        <Grid columns={{ minWidth: 260, repeat: 'fit' }} gap={3}>
+                            {topBudgets.map(b => (
+                                <RouterLink key={b.id} to={`/budget?id=${b.id}`} style={{ textDecoration: 'none', color: 'inherit' }}>
+                                <Card>
+                                    <VStack gap={1.5}>
+                                        <HStack justify="between" align="center">
+                                            <Text weight="semibold">{b.name}</Text>
+                                            {(() => { const p = pace(b); return <Badge variant={p.variant} label={p.label} />; })()}
+                                        </HStack>
+                                        <ProgressBar label={`${b.name} spent`} isLabelHidden
+                                            value={Math.min(b.spent, b.amount)} max={b.amount}
+                                            variant={b.spent > b.amount ? 'error' : b.spent / b.amount > 0.8 ? 'warning' : 'accent'} />
+                                        <Text type="supporting" color="secondary">
+                                            {formatMoney(b.spent, b.currencyCode)} of {formatMoney(b.amount, b.currencyCode)} · {formatMoney(Math.max(b.remaining, 0), b.currencyCode)} left
+                                        </Text>
+                                    </VStack>
+                                </Card>
+                                </RouterLink>
+                            ))}
+                        </Grid>
+                    </VStack>
+                )}
+
                 <Grid columns={{ minWidth: 340, repeat: 'fit' }} gap={4} align="start">
                     <VStack gap={2}>
                         <HStack justify="between">
@@ -178,36 +208,6 @@ export default function MainPage() {
                         </List>}
                     </VStack>
                 </Grid>
-
-                {errors.budgets && <Banner status="error" title={errors.budgets} endContent={retry('budgets')} />}
-                {topBudgets.length > 0 && (
-                    <VStack gap={2}>
-                        <HStack justify="between">
-                            <Heading level={2}>Budgets</Heading>
-                            <SectionLink to="/budget">View all</SectionLink>
-                        </HStack>
-                        <Grid columns={{ minWidth: 260, repeat: 'fit' }} gap={3}>
-                            {topBudgets.map(b => (
-                                <RouterLink key={b.id} to={`/budget?id=${b.id}`} style={{ textDecoration: 'none', color: 'inherit' }}>
-                                <Card>
-                                    <VStack gap={1.5}>
-                                        <HStack justify="between" align="center">
-                                            <Text weight="semibold">{b.name}</Text>
-                                            {(() => { const p = pace(b); return <Badge variant={p.variant} label={p.label} />; })()}
-                                        </HStack>
-                                        <ProgressBar label={`${b.name} spent`} isLabelHidden
-                                            value={Math.min(b.spent, b.amount)} max={b.amount}
-                                            variant={b.spent > b.amount ? 'error' : b.spent / b.amount > 0.8 ? 'warning' : 'accent'} />
-                                        <Text type="supporting" color="secondary">
-                                            {formatMoney(b.spent, b.currencyCode)} of {formatMoney(b.amount, b.currencyCode)} · {formatMoney(Math.max(b.remaining, 0), b.currencyCode)} left
-                                        </Text>
-                                    </VStack>
-                                </Card>
-                                </RouterLink>
-                            ))}
-                        </Grid>
-                    </VStack>
-                )}
             </VStack>
         </main>
     );

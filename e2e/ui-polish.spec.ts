@@ -101,6 +101,22 @@ for (const [spent, badge] of [[150, 'On track'], [1600, 'Over budget']] as const
   })
 }
 
+test('home budgets stay above the fold with many accounts', async ({ page, api }, testInfo) => {
+  // 5 credit cards + checking + savings, like a real wallet.
+  const card = (i: number) => ({ id: `c${i}`, name: `Credit card ${i + 1}`, officialName: null, mask: `100${i}`, type: 'credit', subtype: 'credit card', currentBalance: 120 * (i + 1), availableBalance: null, currencyCode: 'USD' })
+  const bank = (id: string, name: string, subtype: string, balance: number) => ({ id, name, officialName: null, mask: id, type: 'depository', subtype, currentBalance: balance, availableBalance: balance, currencyCode: 'USD' })
+  const accounts = [...[0, 1, 2, 3, 4].map(card), bank('a1', 'Everyday Checking', 'checking', 2450.32), bank('a2', 'Savings', 'savings', 9000)]
+  api['/api/accounts'] = [{ id: 'c1', institutionName: 'Sample Bank', accountsLastFetchedAt: '2026-12-07T12:00:00Z', accounts }]
+  await page.setViewportSize(sizes.desktop)
+  await page.goto('/')
+  const heading = page.getByRole('heading', { level: 2, name: 'Budgets' })
+  await expect(heading).toBeVisible()
+  await page.waitForLoadState('networkidle')
+  const box = (await heading.boundingBox())!
+  expect(box.y + box.height).toBeLessThan(sizes.desktop.height) // visible without scrolling
+  await testInfo.attach('home many accounts desktop', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+})
+
 test('transactions money in is green', async ({ page }, testInfo) => {
   await page.goto('/transactions')
   await expect(page.getByText('+$2,100.00')).toHaveAttribute('style', /color-text-success/)
