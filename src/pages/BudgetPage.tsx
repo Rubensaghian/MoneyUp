@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { AlertDialog } from '@astryxdesign/core/AlertDialog';
 import { Badge } from '@astryxdesign/core/Badge';
 import { Banner } from '@astryxdesign/core/Banner';
@@ -21,9 +22,12 @@ import BudgetFormDialog from '../components/BudgetFormDialog';
 export default function BudgetPage() {
   const [budgets, setBudgets] = useState<Budget[]>([]);
   const [connections, setConnections] = useState<BankConnection[]>([]);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [params] = useSearchParams();
+  // ?id= comes from the Home budget cards; the load effect falls back to the default if it is unknown.
+  const [selectedId, setSelectedId] = useState<string | null>(() => params.get('id'));
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [reloadVersion, setReloadVersion] = useState(0);
   const [detailVersion, setDetailVersion] = useState(0);
   const [editing, setEditing] = useState<Budget | 'create' | null>(null);
@@ -63,6 +67,7 @@ export default function BudgetPage() {
       .sort((first, second) => first.name.localeCompare(second.name)));
     setSelectedId(saved.id);
     setDetailVersion(previous => previous + 1);
+    setNotice(`${saved.name} ${editing === 'create' ? 'created' : 'saved'}.`);
     setEditing(null);
     setError('');
   }
@@ -70,12 +75,14 @@ export default function BudgetPage() {
   async function handleDelete() {
     if (!deleting || isDeleting) return;
     setIsDeleting(true);
+    setNotice('');
     setError('');
     try {
       await deleteBudget(deleting.id);
       const remaining = budgets.filter(budget => budget.id !== deleting.id);
       setBudgets(remaining);
       setSelectedId(previous => previous === deleting.id ? remaining[0]?.id ?? null : previous);
+      setNotice(`${deleting.name} deleted.`);
       setDeleting(null);
       if (deleting.isDefault) reloadBudgets(); // the server promotes another budget
     } catch (error) {
@@ -89,9 +96,11 @@ export default function BudgetPage() {
   async function makeDefault(budget: Budget) {
     setConfirmingDefault(null);
     setError('');
+    setNotice('');
     try {
       const saved = await setDefaultBudget(budget.id);
       setBudgets(previous => previous.map(item => ({ ...item, isDefault: item.id === saved.id })));
+      setNotice(`${saved.name} is now your default budget.`);
     } catch (error) {
       setError(error instanceof Error ? error.message : 'Could not set the default budget.');
     }
@@ -107,6 +116,7 @@ export default function BudgetPage() {
       actions={<Button label="Create budget" variant="primary" isDisabled={busy || !hasAccounts} onClick={() => setEditing('create')} />}>
       {error && <Banner status="error" title={error}
         endContent={<Button label="Retry" size="sm" isDisabled={busy} onClick={reloadBudgets} />} />}
+      {notice && <Banner status="success" title={notice} isDismissable onDismiss={() => setNotice('')} />}
       {isLoading && budgets.length === 0 && <div role="status" aria-label="Loading your budgets"><Skeleton width="100%" height={240} /></div>}
       {!isLoading && !error && budgets.length === 0 && (
         <Card padding={6}>

@@ -19,7 +19,8 @@ import { VStack } from '@astryxdesign/core/VStack';
 import { getBudget, intervalLabels, setTransactionExcluded } from '../api/budgets';
 import type { Budget, BudgetDetail, BudgetTransaction } from '../api/budgets';
 import { categoryLabels } from '../api/categories';
-import { formatDate, formatMoney } from '../utils/format';
+import { pace } from '../utils/budgetPace';
+import { formatDate, formatMoney, toneStyle } from '../utils/format';
 
 type Props = {
   budget: Budget;
@@ -79,6 +80,7 @@ export default function BudgetDetailPanel({ budget, onSummaryChange, onBusyChang
   const visibleRows = rows.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
   const overBudget = summary.remaining < 0;
   const used = summary.amount > 0 ? summary.spent / summary.amount : 0;
+  const status = pace(summary);
 
   const name = (t: BudgetTransaction) => t.merchantName?.trim() || 'Bank transaction';
   const columns = [
@@ -89,7 +91,7 @@ export default function BudgetDetailPanel({ budget, onSummaryChange, onBusyChang
     { key: 'treatment', header: 'Budget treatment', renderCell: (t: BudgetTransaction) =>
       <Badge label={treatments[t.treatment]} variant={t.treatment === 'COUNTED' ? 'success' : 'neutral'} /> },
     { key: 'amount', header: 'Amount', align: 'end' as const, renderCell: (t: BudgetTransaction) =>
-      <Text hasTabularNumbers color={t.amount < 0 ? 'accent' : 'primary'}>
+      <Text hasTabularNumbers style={toneStyle(t.amount < 0 ? 'success' : 'neutral')}>
         {t.amount < 0 ? '+' : t.amount > 0 ? '−' : ''}{formatMoney(Math.abs(t.amount), t.currencyCode)}
       </Text> },
     { key: 'action', header: 'Action', align: 'end' as const, renderCell: (t: BudgetTransaction) =>
@@ -101,7 +103,11 @@ export default function BudgetDetailPanel({ budget, onSummaryChange, onBusyChang
   return (
     <VStack gap={3}>
       <VStack gap={0.5}>
-        <Heading level={2}>{summary.name}</Heading>
+        <HStack gap={1.5} align="center" wrap="wrap">
+          <Heading level={2}>{summary.name}</Heading>
+          <Badge variant={status.variant} label={status.label} />
+          <Text type="supporting" color="secondary">{status.daysLeft} {status.daysLeft === 1 ? 'day' : 'days'} left</Text>
+        </HStack>
         <Text type="supporting" color="secondary">
           {intervalLabels[summary.interval]} · {formatDate(summary.periodStart)}–{formatDate(summary.periodEnd)} · {summary.timeZone}
         </Text>
@@ -113,12 +119,11 @@ export default function BudgetDetailPanel({ budget, onSummaryChange, onBusyChang
             {[
               { label: 'Spending limit', value: summary.amount },
               { label: 'Spent this period', value: summary.spent },
-              { label: overBudget ? 'Over budget' : 'Remaining', value: Math.abs(summary.remaining), color: overBudget ? 'error' : 'accent' },
+              { label: overBudget ? 'Over budget' : 'Remaining', value: Math.abs(summary.remaining), color: overBudget ? 'error' as const : used > 0.8 ? undefined : 'success' as const },
             ].map(item => (
               <VStack key={item.label} gap={0.5}>
                 <Text type="supporting" color="secondary">{item.label}</Text>
-                <Heading level={3} type="display-3" style={{ fontVariantNumeric: 'tabular-nums', overflowWrap: 'anywhere' }}
-                  color={item.color === 'accent' ? 'accent' : 'primary'}>
+                <Heading level={3} type="display-3" style={{ fontVariantNumeric: 'tabular-nums', overflowWrap: 'anywhere', ...toneStyle(item.color) }}>
                   {formatMoney(item.value, summary.currencyCode)}
                 </Heading>
               </VStack>
