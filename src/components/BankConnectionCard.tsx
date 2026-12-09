@@ -42,7 +42,7 @@ export default function BankConnectionCard({ connection, number, onReconnect, re
           <VStack gap={2} padding={4}>
             <HStack gap={2} align="center" justify="between" wrap="wrap">
               <HStack gap={2} align="center">
-                <Avatar name={heading} shape="rounded" size="lg" tooltip={false} />
+                <Avatar name={heading} src={connection.institutionLogo ?? undefined} shape="rounded" size="lg" tooltip={false} />
                 <VStack gap={0.5}>
                   <Heading level={2} id={headingId}>{heading}</Heading>
                   {!manual && <Text type="supporting" color="secondary">

@@ -113,7 +113,10 @@ export default function BudgetPage() {
 
   return (
     <Page title="Budgets" subtitle="Set a limit and choose which accounts count toward it."
-      actions={<Button label="Create budget" variant="primary" isDisabled={busy || !hasAccounts} onClick={() => setEditing('create')} />}>
+      actions={<HStack gap={1}>
+        <Button label="Notification settings" href="/settings" tooltip="Choose when budget alert emails are sent" />
+        <Button label="Create budget" variant="primary" isDisabled={busy || !hasAccounts} onClick={() => setEditing('create')} />
+      </HStack>}>
       {error && <Banner status="error" title={error}
         endContent={<Button label="Retry" size="sm" isDisabled={busy} onClick={reloadBudgets} />} />}
       {notice && <Banner status="success" title={notice} isDismissable onDismiss={() => setNotice('')} />}
