@@ -47,7 +47,7 @@ export default function SettingsPage() {
         && settings.alertThresholdPercent >= 1 && settings.alertThresholdPercent <= 100;
 
     return (
-        <Page title="Settings" subtitle="Choose when MoneyUp emails you about your budgets." width={640}>
+        <Page title="Settings" subtitle="Choose when Plata Up emails you about your budgets." width={640}>
             {error && <Banner status="error" title={error} />}
             <Card padding={4}>
                 <VStack gap={3}>
