@@ -117,6 +117,15 @@ test('home budgets stay above the fold with many accounts', async ({ page, api }
   await testInfo.attach('home many accounts desktop', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
 })
 
+test('cash flow does not list empty months before the first activity', async ({ page, api }) => {
+  api['/api/cashflow'] = [{ currencyCode: 'USD', spendingByCategory: [],
+    months: [['2026-09', 0, 0], ['2026-10', 0, 0], ['2026-11', 3100, 2750], ['2026-12', 2100, 920]]
+      .map(([month, moneyIn, moneyOut]) => ({ month, moneyIn, moneyOut })) }]
+  await page.goto('/cashflow')
+  await expect(page.getByRole('button', { name: /See transactions for November 2026/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /See transactions for (September|October) 2026/ })).toHaveCount(0)
+})
+
 test('transactions money in is green', async ({ page }, testInfo) => {
   await page.goto('/transactions')
   await expect(page.getByText('+$2,100.00')).toHaveAttribute('style', /color-text-success/)
