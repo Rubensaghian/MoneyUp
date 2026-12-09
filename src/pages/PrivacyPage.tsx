@@ -8,14 +8,13 @@ const sections: LegalSection[] = [
     'Account details: your username, email address and a hashed password (we never store your password itself), plus an optional profile picture and your notification and two-step sign-in settings.',
     'Bank data: when you connect a bank, we receive account names, types, balances and transactions (merchant, amount, date and category) through Plaid. We never see or store your bank login; you enter it with Plaid.',
     'Information you add: manual accounts, budgets and any category changes you make.',
-    'Technical data: a session cookie that keeps you signed in, and the standard request logs our hosting provider keeps (such as IP address and time of request), used for security and debugging. [CONFIRM against the hosting provider logging.]'] },
+    'Technical data: a session cookie that keeps you signed in, and the standard request logs our hosting providers keep (such as IP address and time of request), used for security and debugging. [CONFIRM against hosting logs.]'] },
   { heading: 'How we use it', body: [
     'To provide the service: show your accounts, transactions, budgets and cash flow, sign you in, send emails you ask for (password reset, verification codes, budget notifications), and keep the service secure.',
     'We do not sell your personal information, we do not share it for advertising, and we do not use your bank data to train advertising or marketing models.'] },
   { heading: 'Who we share it with', body: [
-    'Plaid Technologies, Inc. connects your bank to Plata Up. When you use Plaid, its handling of your data is described in the Plaid End User Privacy Policy at https://plaid.com/legal. By connecting a bank you acknowledge that policy.',
-    'Service providers that run Plata Up for us: Supabase (database hosting), our application hosting provider [HOSTING PROVIDER], and our email delivery provider. They may process your data only to provide their service to us.',
-    'We may disclose information if required by law, or to protect the rights and safety of users and Plata Up.'] },
+    'Bank data partner: Plaid Technologies, Inc. connects your bank to Plata Up. We never receive your bank login; you enter it with Plaid. When you use Plaid, its handling of your data is described in the Plaid End User Privacy Policy at https://plaid.com/legal. By connecting a bank you acknowledge that policy.',
+    'Service providers: companies that host our app and database and deliver our emails. They may process your data only to provide their service to us. If we start charging for Plata Up, payment processors will be added here.',    'We may disclose information if required by law, or to protect the rights and safety of users and Plata Up.'] },
   { heading: 'Cookies', body: [
     'We use one first-party cookie, SESSION, that keeps you signed in. It is strictly necessary for the service. We do not use advertising or analytics cookies.'] },
   { heading: 'How long we keep it', body: [
