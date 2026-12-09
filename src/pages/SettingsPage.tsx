@@ -11,10 +11,13 @@ import { useToast } from '@astryxdesign/core/Toast';
 import { VStack } from '@astryxdesign/core/VStack';
 import Page from '../components/Page';
 import { frequencyLabels, getNotificationSettings, updateNotificationSettings } from '../api/settings';
+import { setThemeMode, useThemeMode } from '../themeMode';
+import type { ThemeMode } from '@astryxdesign/core/theme';
 import type { NotificationFrequency, NotificationSettings } from '../api/settings';
 
 export default function SettingsPage() {
     const toast = useToast();
+    const themeMode = useThemeMode();
     const [settings, setSettings] = useState<NotificationSettings | null>(null);
     const [error, setError] = useState('');
     const [isSaving, setIsSaving] = useState(false);
@@ -47,8 +50,16 @@ export default function SettingsPage() {
         && settings.alertThresholdPercent >= 1 && settings.alertThresholdPercent <= 100;
 
     return (
-        <Page title="Settings" subtitle="Choose when Plata Up emails you about your budgets." width={640}>
+        <Page title="Settings" subtitle="Choose how Plata Up looks and when it emails you about your budgets." width={640}>
             {error && <Banner status="error" title={error} />}
+            <Card padding={4}>
+                <VStack gap={3}>
+                    <Heading level={2}>Appearance</Heading>
+                    <Selector label="Theme" width="100%" value={themeMode}
+                        options={[{ value: 'system', label: 'System' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }]}
+                        onChange={value => value && setThemeMode(value as ThemeMode)} />
+                </VStack>
+            </Card>
             <Card padding={4}>
                 <VStack gap={3}>
                     <Heading level={2}>Budget alerts</Heading>
