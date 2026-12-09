@@ -19,6 +19,7 @@ import { VStack } from '@astryxdesign/core/VStack';
 import { getBudget, intervalLabels, setTransactionExcluded } from '../api/budgets';
 import type { Budget, BudgetDetail, BudgetTransaction } from '../api/budgets';
 import { categoryLabels } from '../api/categories';
+import BudgetHistory from './BudgetHistory';
 import { pace } from '../utils/budgetPace';
 import { formatDate, formatMoney, toneStyle } from '../utils/format';
 
@@ -170,6 +171,7 @@ export default function BudgetDetailPanel({ budget, onSummaryChange, onBusyChang
           </VStack>
         </section>
       </Card>
+      <BudgetHistory budgetId={budget.id} interval={summary.interval} />
     </VStack>
   );
 }

@@ -19,6 +19,12 @@ export const sampleApi: Record<string, unknown> = {
   '/api/transactions': [{ accountId: 'a1', name: 'Everyday Checking', subtype: 'checking', transactions: txns }],
   '/api/budgets': [budget],
   '/api/budgets/b1': { budget, transactions: txns.map(t => ({ ...t, accountId: 'a1', accountName: 'Everyday Checking', excluded: false, treatment: t.amount < 0 ? 'MONEY_IN' : 'COUNTED' })) },
+  // Closed periods, newest first: Nov under budget, Oct over, Sep under.
+  '/api/budgets/b1/history': [['2026-11-01', '2026-11-30', 1320], ['2026-10-01', '2026-10-31', 1610], ['2026-09-01', '2026-09-30', 980]]
+    .map(([periodStart, periodEnd, spent]) => ({ periodStart, periodEnd, amount: 1500, spent, currencyCode: 'USD' })),
+  // Daily totals, oldest first; the last one matches the account above (2450.32).
+  '/api/networth/history': [['2026-11-07', 2000], ['2026-11-21', 2200], ['2026-12-01', 2300], ['2026-12-05', 2400], ['2026-12-07', 2450.32]]
+    .map(([day, assets]) => ({ day, currencyCode: 'USD', assets, liabilities: 0 })),
   '/api/cashflow': [{
     currencyCode: 'USD',
     months: [['2026-10', 3000, 2400], ['2026-11', 3100, 2750], ['2026-12', 2100, 920]].map(([month, moneyIn, moneyOut]) => ({ month, moneyIn, moneyOut })),
