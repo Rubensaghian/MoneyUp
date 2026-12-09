@@ -33,6 +33,8 @@ export type BankConnection = {
   id: string;
   institutionName: string | null;
   accountsLastFetchedAt: string | null;
+  // Optional: the frontend can deploy before the backend sends it. A data: URI.
+  institutionLogo?: string | null;
   // The backend's one "Manual accounts" group: no bank to reconnect or sync.
   manual?: boolean;
   // Optional: the frontend can deploy before the backend sends these.
