@@ -18,9 +18,12 @@ import { getBudgets } from '../api/budgets';
 import type { Budget } from '../api/budgets';
 import { categoryLabels } from '../api/categories';
 import type { TransactionCategory } from '../api/categories';
+import { getNetWorthHistory } from '../api/history';
+import type { NetWorthPoint } from '../api/history';
 import { getTransactions } from '../api/transactions';
+import Sparkline from '../components/Sparkline';
 import { pace } from '../utils/budgetPace';
-import { formatDate, formatMoney, toneStyle } from '../utils/format';
+import { formatDate, formatMoney, netTone, toneStyle } from '../utils/format';
 
 type Recent = { id: string; merchant: string; account: string; date: string; amount: number; currency: string | null; category: TransactionCategory };
 
@@ -35,6 +38,7 @@ export default function MainPage() {
     const [accounts, setAccounts] = useState<BankAccount[] | null>(null);
     const [budgets, setBudgets] = useState<Budget[] | null>(null);
     const [recent, setRecent] = useState<Recent[] | null>(null);
+    const [netWorth, setNetWorth] = useState<NetWorthPoint[] | null>(null);
     // One error per section, so a single failing endpoint no longer blanks the page.
     const [errors, setErrors] = useState<{ accounts?: string; budgets?: string; recent?: string }>({});
     const [reloadVersion, setReloadVersion] = useState(0);
@@ -43,10 +47,12 @@ export default function MainPage() {
         const controller = new AbortController();
         const { signal } = controller;
         const message = (r: PromiseRejectedResult, fallback: string) => r.reason instanceof Error ? r.reason.message : fallback;
-        Promise.allSettled([getAccounts(signal), getBudgets(signal), getTransactions(signal)])
-            .then(([a, b, t]) => {
+        Promise.allSettled([getAccounts(signal), getBudgets(signal), getTransactions(signal), getNetWorthHistory(signal)])
+            .then(([a, b, t, h]) => {
                 if (signal.aborted) return;
                 const next: typeof errors = {};
+                // The trend is a bonus: if it fails there is no banner, the card just shows today's number.
+                setNetWorth(h.status === 'fulfilled' ? h.value : null);
                 if (a.status === 'fulfilled') setAccounts(a.value.flatMap(c => c.accounts)); else next.accounts = message(a, 'Could not load your accounts.');
                 if (b.status === 'fulfilled') setBudgets(b.value); else next.budgets = message(b, 'Could not load your budgets.');
                 if (t.status === 'fulfilled') {
@@ -72,6 +78,13 @@ export default function MainPage() {
     const same = priced.filter(a => (a.currencyCode ?? currency) === currency);
     const assets = same.filter(a => !isLiability(a)).reduce((s, a) => s + a.currentBalance!, 0);
     const liabilities = same.filter(isLiability).reduce((s, a) => s + a.currentBalance!, 0);
+    const netNow = assets - liabilities;
+    const points = (netWorth ?? []).filter(p => p.currencyCode === currency);
+    const netOf = (p: NetWorthPoint) => p.assets - p.liabilities;
+    // Compare with the latest day on or before 30 days ago, or the oldest day recorded so far.
+    const cutoff = new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10);
+    const reference = [...points].reverse().find(p => p.day <= cutoff) ?? points[0];
+    const change = points.length >= 2 ? netNow - netOf(reference) : null;
     const topBudgets = [...(budgets ?? [])]
         .sort((a, b) => b.spent / b.amount - a.spent / a.amount)
         .slice(0, 4);
@@ -111,13 +124,14 @@ export default function MainPage() {
                 )}
 
                 <Card padding={5}>
+                    <HStack gap={6} wrap="wrap" align="center" justify="between">
                     <VStack gap={3}>
                         <Text type="supporting" color="secondary">Net worth</Text>
                         {errors.accounts
                             ? <Banner status="error" title={errors.accounts} endContent={retry('accounts')} />
                             : accounts === null
                                 ? <Skeleton width={240} height={48} />
-                                : <Heading level={2} type="display-2">{formatMoney(assets - liabilities, currency)}</Heading>}
+                                : <Heading level={2} type="display-2">{formatMoney(netNow, currency)}</Heading>}
                         <HStack gap={6}>
                             <VStack gap={0.5}>
                                 <Text type="supporting" color="secondary">Assets</Text>
@@ -129,6 +143,20 @@ export default function MainPage() {
                             </VStack>
                         </HStack>
                     </VStack>
+                    {accounts && accounts.length > 0 && netWorth !== null && (
+                        <VStack gap={1} style={{ flex: '1 1 260px', maxWidth: 420 }}>
+                            {change === null
+                                ? <Text type="supporting" color="secondary">Tracking started. Your net worth trend appears as daily history builds.</Text>
+                                : <>
+                                    <Text weight="semibold" hasTabularNumbers style={toneStyle(netTone(change))}>
+                                        {change > 0 ? '+' : change < 0 ? '−' : ''}{formatMoney(Math.abs(change), currency)} since {formatDate(reference.day)}
+                                    </Text>
+                                    <Sparkline points={points.map(p => ({ at: Date.parse(p.day), value: netOf(p) }))} label={`Net worth since ${formatDate(points[0].day)}`}
+                                        color={change > 0 ? 'var(--color-text-success)' : change < 0 ? 'var(--color-text-error)' : 'currentColor'} />
+                                </>}
+                        </VStack>
+                    )}
+                    </HStack>
                 </Card>
 
                 {errors.budgets && <Banner status="error" title={errors.budgets} endContent={retry('budgets')} />}
