@@ -14,7 +14,8 @@ import Page from '../components/Page';
 import { categoryLabels } from '../api/categories';
 import { getCashFlow, getCashFlowMonth } from '../api/cashflow';
 import type { CashFlow, CashFlowItem, CashFlowMonthDetail } from '../api/cashflow';
-import { formatDate, formatMoney } from '../utils/format';
+import { formatDate, formatMoney, netTone, toneStyle } from '../utils/format';
+import type { Tone } from '../utils/format';
 
 function monthLabel(month: string, style: 'short' | 'long' = 'short'): string {
     return new Date(`${month}-01T00:00:00Z`).toLocaleDateString(undefined, { month: style, year: 'numeric', timeZone: 'UTC' });
@@ -81,10 +82,10 @@ function CashFlowView({ flow, currencies, onCurrency }: { flow: CashFlow; curren
                 </button>
                 {m === current && <Text type="supporting" color="secondary">so far</Text>}
             </VStack> },
-        { key: 'in', header: 'Money in', align: 'end' as const, renderCell: (m: typeof rows[number]) => <Text hasTabularNumbers>{money(m.moneyIn)}</Text> },
+        { key: 'in', header: 'Money in', align: 'end' as const, renderCell: (m: typeof rows[number]) => <Text hasTabularNumbers style={toneStyle('success')}>{money(m.moneyIn)}</Text> },
         { key: 'out', header: 'Money out', align: 'end' as const, renderCell: (m: typeof rows[number]) => <Text hasTabularNumbers>{money(m.moneyOut)}</Text> },
         { key: 'net', header: 'Net', align: 'end' as const, renderCell: (m: typeof rows[number]) =>
-            <Text weight="semibold" hasTabularNumbers color={m.net < 0 ? 'primary' : 'accent'}>{signed(m.net)}</Text> },
+            <Text weight="semibold" hasTabularNumbers style={toneStyle(netTone(m.net))}>{signed(m.net)}</Text> },
     ];
 
     return (
@@ -92,11 +93,11 @@ function CashFlowView({ flow, currencies, onCurrency }: { flow: CashFlow; curren
             <HStack gap={4} wrap="wrap" align="end">
                 <Card padding={4}><VStack gap={0.5}>
                     <Text color="secondary">Average net, past {completed.length} full months</Text>
-                    <Heading level={2}>{signed(average)}</Heading>
+                    <Heading level={2} style={toneStyle(netTone(average))}>{signed(average)}</Heading>
                 </VStack></Card>
                 <Card padding={4}><VStack gap={0.5}>
                     <Text color="secondary">{monthLabel(current.month, 'long')} so far</Text>
-                    <Heading level={2}>{signed(current.net)}</Heading>
+                    <Heading level={2} style={toneStyle(netTone(current.net))}>{signed(current.net)}</Heading>
                 </VStack></Card>
                 {currencies.length > 0 && <Selector label="Currency" width={140} value={code}
                     onChange={v => v && onCurrency(v)} options={currencies.map(c => ({ value: c, label: c }))} />}
@@ -104,10 +105,12 @@ function CashFlowView({ flow, currencies, onCurrency }: { flow: CashFlow; curren
 
             <Card padding={4}><VStack gap={2}>
                 <Heading level={2}>Last {months.length} months</Heading>
-                {/* Decorative: the table below has the same numbers. */}
+                {/* Decorative and mouse-only: the table below has the same numbers and a keyboard-reachable button per month. */}
                 <div aria-hidden="true" style={{ display: 'flex', gap: 6, alignItems: 'flex-end', height: 180 }}>
                     {rows.map(m => (
-                        <div key={m.month} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', height: '100%', justifyContent: 'flex-end' }}>
+                        <div key={m.month} onClick={() => setOpenMonth(m.month)}
+                            style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', height: '100%', justifyContent: 'flex-end',
+                                cursor: 'pointer', borderRadius: 6, background: m.month === openMonth ? 'rgba(128, 128, 128, 0.15)' : undefined }}>
                             <div style={{ display: 'flex', gap: 2, alignItems: 'flex-end', width: '100%', height: '100%' }}>
                                 <div title={`In ${money(m.moneyIn)}`} style={{ flex: 1, height: `${(m.moneyIn / max) * 100}%`, background: 'var(--green-9, #2e9e5b)', borderRadius: '3px 3px 0 0' }} />
                                 <div title={`Out ${money(m.moneyOut)}`} style={{ flex: 1, height: `${(m.moneyOut / max) * 100}%`, background: 'var(--gray-8, #8a8f98)', borderRadius: '3px 3px 0 0' }} />
@@ -158,22 +161,25 @@ function MonthDetail({ month, currency, money, onClose }: { month: string; curre
         return () => controller.abort();
     }, [month, currency]);
 
-    const columns = [
+    // Money in is green; money out stays neutral because ordinary spending is not a bad thing.
+    const columns = (amountTone: Tone) => [
         { key: 'date', header: 'Date', renderCell: (t: CashFlowItem) => <Text>{formatDate(t.date)}</Text> },
         { key: 'merchant', header: 'Merchant', renderCell: (t: CashFlowItem) =>
             <VStack gap={0}><Text>{t.merchantName ?? 'Bank transaction'}</Text>
                 <Text type="supporting" color="secondary">{categoryLabels[t.category]} · {t.accountName}</Text></VStack> },
         { key: 'amount', header: 'Amount', align: 'end' as const, width: proportional(1, { minWidth: 90 }), renderCell: (t: CashFlowItem) =>
-            <Text hasTabularNumbers>{formatMoney(t.amount, currency)}</Text> },
+            <Text hasTabularNumbers style={toneStyle(amountTone)}>{formatMoney(t.amount, currency)}</Text> },
     ];
-    const section = (title: string, items: CashFlowItem[]) => (
+    const section = (title: string, items: CashFlowItem[], amountTone: Tone) => (
         <VStack gap={1}>
             <HStack justify="between">
                 <Heading level={3}>{title}</Heading>
-                <Text weight="semibold" hasTabularNumbers>{money(items.reduce((sum, t) => sum + t.amount, 0))}</Text>
+                <Text weight="semibold" hasTabularNumbers style={toneStyle(amountTone)}>{money(items.reduce((sum, t) => sum + t.amount, 0))}</Text>
             </HStack>
             {items.length === 0 ? <Text color="secondary">None this month.</Text>
-                : <Table data={items as unknown as Record<string, unknown>[]} idKey="id" hasHover density="compact" columns={columns as never} />}
+                // Newest first; the id breaks ties so rows from the same day don't shuffle between loads.
+                : <Table data={[...items].sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id)) as unknown as Record<string, unknown>[]}
+                    idKey="id" hasHover density="compact" columns={columns(amountTone) as never} />}
         </VStack>
     );
 
@@ -185,7 +191,7 @@ function MonthDetail({ month, currency, money, onClose }: { month: string; curre
             </HStack>
             {error && <Banner status="error" title={error} />}
             {!detail && !error && <Skeleton height={160} />}
-            {detail && <>{section('Money in', detail.moneyIn)}{section('Money out', detail.moneyOut)}</>}
+            {detail && <>{section('Money in', detail.moneyIn, 'success')}{section('Money out', detail.moneyOut, 'neutral')}</>}
         </VStack></Card></div>
     );
 }

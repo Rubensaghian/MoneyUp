@@ -19,6 +19,7 @@ import { categories, categoryLabels } from '../api/categories';
 import type { TransactionCategory } from '../api/categories';
 import { getTransactions, setTransactionCategory } from '../api/transactions';
 import type { AccountTransactions } from '../api/transactions';
+import { toneStyle } from '../utils/format';
 
 const PAGE_SIZE = 25;
 
@@ -147,7 +148,7 @@ export default function TransactionsPage() {
         { key: 'amount', header: 'Amount', align: 'end' as const, renderCell: (t: Row) => (
             // Plaid's positive amounts are outflows; display the direction for people.
             <VStack gap={0} align="end">
-                <Text weight="semibold" hasTabularNumbers color={t.amount < 0 ? 'accent' : 'primary'}>
+                <Text weight="semibold" hasTabularNumbers style={toneStyle(t.amount < 0 ? 'success' : 'neutral')}>
                     {t.amount === 0 ? '' : t.amount < 0 ? '+' : '−'}{formatAmount(t.amount, t.currencyCode)}
                 </Text>
                 {t.amount !== 0 && <Text type="supporting" color="secondary">Money {t.amount < 0 ? 'in' : 'out'}</Text>}

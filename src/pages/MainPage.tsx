@@ -19,21 +19,13 @@ import type { Budget } from '../api/budgets';
 import { categoryLabels } from '../api/categories';
 import type { TransactionCategory } from '../api/categories';
 import { getTransactions } from '../api/transactions';
-import { formatDate, formatMoney } from '../utils/format';
+import { pace } from '../utils/budgetPace';
+import { formatDate, formatMoney, toneStyle } from '../utils/format';
 
 type Recent = { id: string; merchant: string; account: string; date: string; amount: number; currency: string | null; category: TransactionCategory };
 
 // Plaid reports owed balances on credit/loan accounts as positive numbers.
 const isLiability = (a: BankAccount) => a.type === 'credit' || a.type === 'loan';
-
-// shortcut: pace assumes spending is even across the period and ignores timezones, add per-budget timezone if it misleads near period edges.
-function pace(b: Budget): { label: string; variant: 'success' | 'warning' | 'error' } {
-    if (b.spent > b.amount) return { label: 'Over budget', variant: 'error' };
-    const start = Date.parse(`${b.periodStart}T00:00:00Z`);
-    const end = Date.parse(`${b.periodEnd}T00:00:00Z`) + 86_400_000;
-    const elapsed = Math.min(Math.max((Date.now() - start) / (end - start), 0), 1);
-    return b.spent / b.amount > elapsed + 0.1 ? { label: 'Ahead of pace', variant: 'warning' } : { label: 'On track', variant: 'success' };
-}
 
 function SectionLink({ to, children }: { to: string; children: string }) {
     return <RouterLink to={to}><Text type="supporting" color="accent">{children}</Text></RouterLink>;
@@ -179,7 +171,7 @@ export default function MainPage() {
                             : <List hasDividers>
                             {(recent ?? []).map(t => (
                                 <ListItem key={t.id} label={t.merchant} description={`${t.account} · ${categoryLabels[t.category]} · ${formatDate(t.date)}`}
-                                    endContent={<Text hasTabularNumbers color={t.amount < 0 ? 'accent' : 'primary'}>
+                                    endContent={<Text hasTabularNumbers style={toneStyle(t.amount < 0 ? 'success' : 'neutral')}>
                                         {t.amount < 0 ? '+' : ''}{formatMoney(Math.abs(t.amount), t.currency)}
                                     </Text>} />
                             ))}
@@ -196,7 +188,8 @@ export default function MainPage() {
                         </HStack>
                         <Grid columns={{ minWidth: 260, repeat: 'fit' }} gap={3}>
                             {topBudgets.map(b => (
-                                <Card key={b.id}>
+                                <RouterLink key={b.id} to={`/budget?id=${b.id}`} style={{ textDecoration: 'none', color: 'inherit' }}>
+                                <Card>
                                     <VStack gap={1.5}>
                                         <HStack justify="between" align="center">
                                             <Text weight="semibold">{b.name}</Text>
@@ -210,6 +203,7 @@ export default function MainPage() {
                                         </Text>
                                     </VStack>
                                 </Card>
+                                </RouterLink>
                             ))}
                         </Grid>
                     </VStack>
