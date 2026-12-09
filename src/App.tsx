@@ -12,7 +12,10 @@ import Navigation from './components/Navigation';
 import AccountsPage from './pages/AccountsPage';
 import BudgetPage from './pages/BudgetPage';
 import CashFlowPage from './pages/CashFlowPage';
-import MainPage from './pages/MainPage';
+import Home from './pages/Home';
+import LegalFooter from './components/LegalFooter';
+import PrivacyPage from './pages/PrivacyPage';
+import TermsPage from './pages/TermsPage';
 import ProfilePage from './pages/ProfilePage';
 import ResetPasswordPage from './pages/ResetPasswordPage';
 import SettingsPage from './pages/SettingsPage';
@@ -29,7 +32,6 @@ const App: React.FC = () => {
         <Navigation />
         <Routes>
             <Route element={<RequireAuth />}>
-                <Route path="/" element={<MainPage />} />
                 <Route path="/accounts" element={<AccountsPage />} />
                 <Route path="/budget" element={<BudgetPage />} />
                 <Route path="/cashflow" element={<CashFlowPage />} />
@@ -37,10 +39,14 @@ const App: React.FC = () => {
                 <Route path="/settings" element={<SettingsPage />} />
                 <Route path="/transactions" element={<TransactionsPage />} />
             </Route>
+            <Route path="/" element={<Home />} />
+            <Route path="/privacy" element={<PrivacyPage />} />
+            <Route path="/terms" element={<TermsPage />} />
             <Route path="/signup" element={<SignUp />} />
             <Route path="/login" element={<Login />} />
             <Route path="/reset-password" element={<ResetPasswordPage />} />
         </Routes>
+        <LegalFooter />
         </LinkProvider>
       </AuthProvider>
     </BrowserRouter>

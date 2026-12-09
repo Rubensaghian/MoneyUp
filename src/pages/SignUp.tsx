@@ -72,6 +72,9 @@ export default function SignUp() {
           <TextInput label="Email" type="email" autoComplete="email" placeholder="you@example.com" {...field('email')} />
           <TextInput label="Password" type="password" autoComplete="new-password" description="At least 8 characters." {...field('password')} />
           <Button label="Sign up" type="submit" variant="primary" width="100%" isLoading={isSubmitting} />
+          <Text color="secondary" type="supporting" justify="center" display="block">
+            By signing up you agree to our <Link href="/terms">Terms of Service</Link> and <Link href="/privacy">Privacy Policy</Link>.
+          </Text>
           <Text color="secondary" justify="center" display="block">
             Already have an account? <Link href="/login">Log in</Link>
           </Text>
