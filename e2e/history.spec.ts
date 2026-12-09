@@ -59,6 +59,41 @@ test('hovering the chart reads out that day, and it shows the latest day otherwi
   await expect(page.getByText('Dec 7, 2026 · $2,450.32')).toBeVisible()
 })
 
+test('changing the range with the keyboard while the mouse rests on the chart does not crash the page', async ({ page, api }) => {
+  api['/api/networth/history'] = [['2026-06-07', 1500], ['2026-09-07', 1800], ['2026-11-07', 2000], ['2026-12-01', 2300], ['2026-12-07', 2450.32]]
+    .map(([day, assets]) => ({ day, currencyCode: 'USD', assets, liabilities: 0 }))
+  const errors: string[] = []
+  page.on('pageerror', e => errors.push(e.message))
+  await page.goto('/')
+  await page.getByRole('radio', { name: '1Y' }).click() // 5 days on the chart
+  const chart = page.getByRole('img', { name: /Net worth since/ })
+  const box = (await chart.boundingBox())!
+  await chart.hover({ position: { x: box.width - 1, y: 60 } }) // the last of the 5 days
+  await expect(page.getByText('Dec 7, 2026 · $2,450.32')).toBeVisible()
+  await page.getByRole('radio', { name: '1M' }).focus() // focus moves, the mouse does not
+  await page.keyboard.press('Space') // 1M has only 3 days, so the hovered position 4 no longer exists
+  await expect(page.getByText('+$450.32 since Nov 7, 2026')).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible()
+  expect(errors).toEqual([])
+})
+
+test('a flat net worth is drawn in the middle of the chart, not on the baseline', async ({ page, api }) => {
+  api['/api/networth/history'] = [['2026-11-07', 2450.32], ['2026-11-20', 2450.32], ['2026-12-07', 2450.32]]
+    .map(([day, assets]) => ({ day, currencyCode: 'USD', assets, liabilities: 0 }))
+  await page.goto('/')
+  await expect(page.getByRole('img', { name: /Net worth since/ }).locator('polyline')).toHaveAttribute('points', /,50 /)
+})
+
+test('the account note only appears when there is a change to explain', async ({ page, api }) => {
+  api['/api/networth/history'] = [['2026-03-07', 1500], ['2026-04-07', 1800]] // too old for the default 3M range
+    .map(([day, assets]) => ({ day, currencyCode: 'USD', assets, liabilities: 0 }))
+  await page.goto('/')
+  await expect(page.getByText('Not enough history in this range yet.')).toBeVisible()
+  await expect(page.getByText('Adding or removing an account changes this.')).toHaveCount(0)
+  await page.getByRole('radio', { name: '1Y' }).click()
+  await expect(page.getByText('Adding or removing an account changes this.')).toBeVisible()
+})
+
 test('past periods sit under the transactions that count for the budget', async ({ page }) => {
   await page.goto('/budget')
   const transactions = await page.getByText("Trader Joe's", { exact: true }).boundingBox()

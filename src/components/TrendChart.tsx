@@ -18,12 +18,12 @@ export default function TrendChart({ points, label, color, formatValue, formatAt
     const values = points.map(p => p.value);
     const min = Math.min(...values);
     const max = Math.max(...values);
-    const range = max - min || 1; // a flat line sits in the middle band instead of dividing by zero
+    const range = max - min; // 0 for a flat line, which is drawn in the middle instead of dividing by zero
     const first = points[0].at;
     const last = points[points.length - 1].at;
     const span = last - first || 1;
     const x = (p: TrendPoint) => ((p.at - first) / span) * 100;
-    const y = (p: TrendPoint) => PAD + (1 - (p.value - min) / range) * (100 - 2 * PAD);
+    const y = (p: TrendPoint) => PAD + (1 - (range === 0 ? 0.5 : (p.value - min) / range)) * (100 - 2 * PAD);
     const line = points.map(p => `${x(p)},${y(p)}`).join(' ');
     const shown = hover === null ? points[points.length - 1] : points[hover];
 

@@ -158,12 +158,13 @@ export default function MainPage() {
                                         {Object.keys(RANGES).map(key => <SegmentedControlItem key={key} value={key} label={key} />)}
                                     </SegmentedControl>
                                 </HStack>
-                                {change !== null && <TrendChart points={visible.map(p => ({ at: Date.parse(p.day), value: netOf(p) }))}
+                                {/* key: the chart remembers the hovered day by position, which no longer exists after the range changes. */}
+                                {change !== null && <TrendChart key={range} points={visible.map(p => ({ at: Date.parse(p.day), value: netOf(p) }))}
                                     label={`Net worth since ${formatDate(visible[0].day)}`}
                                     color={change > 0 ? 'var(--color-text-success)' : change < 0 ? 'var(--color-text-error)' : 'currentColor'}
                                     formatValue={value => formatMoney(value, currency)} formatAt={at => formatDate(new Date(at).toISOString().slice(0, 10))} />}
                                 {/* History stores totals, so linking or removing an account moves the number without any spending. */}
-                                <Text type="supporting" color="secondary">Adding or removing an account changes this.</Text>
+                                {change !== null && <Text type="supporting" color="secondary">Adding or removing an account changes this.</Text>}
                             </VStack>)}
                     </VStack>
                 </Card>
